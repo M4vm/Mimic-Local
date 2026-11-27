@@ -3,13 +3,13 @@
 # :satellite: Mimic
 The new League client. Except it's on your phone. Changed so its fully local.
 
-Mimic is a different UI for the new League client that renders on your phone as a webpage instead of an application on your computer. It allows you to go through the game setup flow (from lobby until the end of champ select) from the safety of your toilet seat.
+Mimic is a different UI for the lol client that renders on your phone as a webpage instead of an application on your computer. It allows you to go through the game setup flow (from lobby until the end of champ select) from the safety of your toilet.
 
-This fork contains the source code for Mimic Local.
+This is a fork of Mimic.
 
 ## Running Mimic on your LAN
 
-The phone interface and pairing service run on the League PC. No Mimic account or hosted Mimic service is used.
+The phone interface and pairing service run on your PC. No Mimic account or hosted Mimic service is used.
 
 ### Requirements
 
