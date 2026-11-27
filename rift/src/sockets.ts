@@ -10,6 +10,9 @@ import { RiftOpcode } from "./types";
 import * as pairing from "./pairing";
 import * as os from "os";
 
+const MAX_CONDUIT_PAYLOAD = 8 * 1024 * 1024;
+const MAX_MOBILE_PAYLOAD = 1024 * 1024;
+
 /**
  * Represents a single mobile connection to a specific Conduit instance. The
  * UUID identifies the request within Conduit so it can differentiate between
@@ -32,12 +35,12 @@ export default class WebSocketManager {
     private mobileToConduitMap = new Map<WebSocket, MobileConnection>();
 
     constructor() {
-        this.mobileServer = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024, verifyClient: this.verifyMobileClient });
+        this.mobileServer = new WebSocketServer({ noServer: true, maxPayload: MAX_MOBILE_PAYLOAD, verifyClient: this.verifyMobileClient });
         this.mobileServer.on("connection", this.handleMobileConnection);
 
         this.conduitServer = new WebSocketServer({
             noServer: true,
-            maxPayload: 1024 * 1024,
+            maxPayload: MAX_CONDUIT_PAYLOAD,
             verifyClient: this.verifyConduitClient
         });
         this.conduitServer.on("connection", this.handleConduitConnection);
@@ -162,6 +165,7 @@ export default class WebSocketManager {
     private handleConduitConnection = async (ws: WebSocket, request: IncomingMessage) => {
         const code = request.code;
         if (!code) return;
+        ws.on("error", error => console.warn("[-] Conduit WebSocket error: " + error.message));
         console.log("[+] Got a new Conduit connection from " + code);
 
         // If there was a previous connection, close it.
@@ -225,6 +229,7 @@ export default class WebSocketManager {
      * event handlers.
      */
     private handleMobileConnection = async (ws: WebSocket, request: IncomingMessage) => {
+        ws.on("error", error => console.warn("[-] Mobile WebSocket error: " + error.message));
         console.log("[+] Got a new mobile connection.");
 
         // If we were connected to a conduit instance, send it a message that we closed.
@@ -253,7 +258,7 @@ export default class WebSocketManager {
      */
     private handleMobileMessage = (ws: WebSocket, request: IncomingMessage) => async (msg: string) => {
         try {
-            if (Buffer.byteLength(msg) > 256 * 1024) throw new Error("Message too large");
+            if (Buffer.byteLength(msg) > MAX_CONDUIT_PAYLOAD) throw new Error("Message too large");
             const parsed = JSON.parse(msg);
             if (!Array.isArray(parsed) || parsed.length < 1 || typeof parsed[0] !== "number") throw new Error("Invalid message");
             const [op, ...args] = parsed;
