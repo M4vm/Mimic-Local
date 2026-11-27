@@ -18,7 +18,16 @@ app.get("/api/status", (req, res) => {
         });
     });
     const port = req.app.get("mimicPort") || 3000;
-    res.json({ running: true, port, addresses, urls: addresses.map(address => "http://" + address + ":" + port) });
+    const hostname = req.app.get("mimicHostname");
+    res.json({
+        running: true,
+        port,
+        hostname,
+        addresses,
+        urls: ["http://127.0.0.1:" + port]
+            .concat(hostname ? ["http://" + hostname + ":" + port] : [])
+            .concat(addresses.map(address => "http://" + address + ":" + port))
+    });
 });
 
 // Register this local Conduit instance and return its LAN pairing code.

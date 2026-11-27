@@ -22,6 +22,16 @@ namespace Conduit
         public string Status { get; private set; } = "Starting";
         public int Port { get; private set; } = Program.DEFAULT_PORT;
         public string Error { get; private set; }
+        public string MdnsHost
+        {
+            get
+            {
+                var host = Dns.GetHostName().ToLowerInvariant();
+                host = Regex.Replace(host, @"[^a-z0-9-]", "-").Trim('-');
+                if (host.Length > 55) host = host.Substring(0, 55);
+                return (String.IsNullOrEmpty(host) ? "mimic-local" : host) + ".local";
+            }
+        }
 
         public LocalServerManager()
         {

@@ -44,11 +44,15 @@ namespace Conduit
             Dispatcher.Invoke(() =>
             {
                 var code = Persistence.GetHubCode();
-                if (String.IsNullOrEmpty(code)) return;
                 var localServer = ((App)Application.Current).LocalServer;
                 var address = localServer.GetLanAddresses().FirstOrDefault();
-                if (String.IsNullOrEmpty(address)) address = "127.0.0.1";
-                var qrValue = "http://" + address + ":" + localServer.Port + "/?code=" + code;
+                if (String.IsNullOrEmpty(address) || localServer.Status != "Running")
+                {
+                    ConnectionQR.Visibility = Visibility.Hidden;
+                    return;
+                }
+                var qrValue = "http://" + address + ":" + localServer.Port + "/"
+                    + (String.IsNullOrEmpty(code) ? "" : "?code=" + Uri.EscapeDataString(code));
                 if (qrValue == renderedQr && ConnectionQR.Visibility == Visibility.Visible) return;
                 QRCodeGenerator qrGenerator = new QRCodeGenerator();
                 QRCodeData qrCodeData = qrGenerator.CreateQrCode(qrValue, QRCodeGenerator.ECCLevel.Q);
@@ -58,8 +62,8 @@ namespace Conduit
                 ConnectionQR.Visibility = Visibility.Visible;
                 renderedQr = qrValue;
 
-                CodeLabel.Content = code;
-                CodeLabel.Visibility = Visibility.Visible;
+                CodeLabel.Content = code ?? "";
+                CodeLabel.Visibility = String.IsNullOrEmpty(code) ? Visibility.Hidden : Visibility.Visible;
 
                 ConnectionSteps.Visibility = Visibility.Visible;
                 NoCodeText.Visibility = Visibility.Hidden;
@@ -81,9 +85,10 @@ namespace Conduit
             var addresses = localServer.GetLanAddresses();
             if (localServer.Status == "Running" && addresses.Length > 0)
             {
-                ServerAddressLabel.Text = "Local: http://127.0.0.1:" + localServer.Port + "  LAN: http://" + addresses[0] + ":" + localServer.Port
-                    + (addresses.Length > 1 ? " (and " + (addresses.Length - 1) + " more)" : "");
-                if (Persistence.GetHubCode() != null) RenderCode();
+                ServerAddressLabel.Text = "Local: http://127.0.0.1:" + localServer.Port
+                    + " | Discovery: http://" + localServer.MdnsHost + ":" + localServer.Port
+                    + " | LAN: " + String.Join(", ", addresses.Select(address => "http://" + address + ":" + localServer.Port));
+                RenderCode();
             }
             else if (localServer.Status == "Running")
             {

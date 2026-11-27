@@ -6,6 +6,7 @@ import * as express from "express";
 import * as fs from "fs";
 import * as os from "os";
 import * as db from "./database";
+import { MdnsAdvertiser } from "./mdns";
 
 const requestedPort = Number(process.env.PORT);
 const DEFAULT_PORT = requestedPort >= 1024 && requestedPort <= 65535 ? requestedPort : 3000;
@@ -83,8 +84,12 @@ function listenOnAvailablePort(server: http.Server, port: number): Promise<numbe
 
     const port = await listenOnAvailablePort(server, DEFAULT_PORT);
     app.set("mimicPort", port);
+    const mdns = new MdnsAdvertiser(port);
+    const discoveredHost = mdns.getHostname();
+    app.set("mimicHostname", discoveredHost);
     const addresses = getLanAddresses();
-    const urls = ["http://127.0.0.1:" + port].concat(addresses.map(address => "http://" + address + ":" + port));
+    const urls = ["http://127.0.0.1:" + port, "http://" + discoveredHost + ":" + port]
+        .concat(addresses.map(address => "http://" + address + ":" + port));
     console.log("MIMIC_SERVER_READY " + port + " " + urls.join(" "));
     console.log("[+] Local interface and LAN pairing listening on 0.0.0.0:" + port + ".");
 
@@ -92,6 +97,7 @@ function listenOnAvailablePort(server: http.Server, port: number): Promise<numbe
     const shutdown = () => {
         if (shuttingDown) return;
         shuttingDown = true;
+        mdns.close();
         sockets.close();
         server.close(async () => {
             await db.close();

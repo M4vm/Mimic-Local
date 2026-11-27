@@ -92,3 +92,10 @@ The source is an old, unmaintained codebase (Vue 2, TypeScript 3, Node-era depen
 - It locates and parses a League `lockfile` beside the discovered client executable, then falls back to `--app-port` and `--remoting-auth-token` process arguments when needed. The local port/token stay in the Windows backend process.
 - The monitor detects client exit and changed process/port/token values, closes stale LCU/WebSocket sessions, and reconnects when League starts or restarts.
 - No build or live League-client verification was performed for this change.
+
+## Migration progress: LAN discovery and multiple phones (2026-11-27)
+
+- The desktop Settings window can generate a QR as soon as the HTTP service is running. It opens the local interface even before a pairing code exists; once League registers, the QR includes the access code. The window also displays the `.local` discovery URL and all detected LAN IP/port URLs as a manual fallback.
+- The Node service advertises `_mimiclocal._tcp` and `_http._tcp` over IPv4 mDNS/DNS-SD without an additional runtime package. Membership and announcements refresh as interfaces change. If multicast is unavailable, direct IP/port access remains available.
+- The existing relay maps already support multiple independent mobile WebSocket peers per Conduit, and each peer receives its subscribed LCU updates. Pairing continues to use the same local access code and desktop approval; no separate phone app is needed.
+- No build, QR scan, mDNS browse, or multi-phone runtime verification was performed for this change.
