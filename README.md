@@ -1,10 +1,7 @@
-> [!CAUTION]
-> This open source version of Mimic is no longer maintained. Thanks for all the positive feedback over the years!
-
 ![Mimic Logo](assets/mimic-logo.png?raw=true)
 
 # :satellite: Mimic
-The new League client. Except it's on your phone.
+The new League client. Except it's on your phone. Changed so its fully local.
 
 Mimic is a different UI for the new League client that renders on your phone as a webpage instead of an application on your computer. It allows you to go through the game setup flow (from lobby until the end of champ select) from the safety of your toilet seat.
 
