@@ -12,22 +12,63 @@ const requestedPort = Number(process.env.PORT);
 const DEFAULT_PORT = requestedPort >= 1024 && requestedPort <= 65535 ? requestedPort : 3000;
 const LOCK_PATH = path.resolve(__dirname, "../mimic-local.pid");
 
-function acquireInstanceLock() {
+function isMimicServiceRunning(port: number): Promise<boolean> {
+    return new Promise(resolve => {
+        let settled = false;
+        const finish = (running: boolean) => {
+            if (settled) return;
+            settled = true;
+            resolve(running);
+        };
+
+        const request = http.get({ host: "127.0.0.1", port, path: "/api/status", timeout: 300 }, response => {
+            let body = "";
+            response.on("data", chunk => {
+                if (body.length < 4096) body += chunk.toString();
+            });
+            response.on("end", () => {
+                try {
+                    const status = JSON.parse(body);
+                    finish(response.statusCode === 200 && status.running === true && Number(status.port) === port);
+                } catch (_) { finish(false); }
+            });
+        });
+        request.on("timeout", () => request.abort());
+        request.on("error", () => finish(false));
+    });
+}
+
+async function isMimicServiceListening(): Promise<boolean> {
+    const lastPort = Math.min(DEFAULT_PORT + 100, 65535);
+    const ports: number[] = [];
+    for (let port = DEFAULT_PORT; port <= lastPort; port++) ports.push(port);
+    return (await Promise.all(ports.map(isMimicServiceRunning))).some(Boolean);
+}
+
+async function acquireInstanceLock() {
+    let previousLock: string;
     try {
-        const existingPid = Number(fs.readFileSync(LOCK_PATH, "utf8"));
-        if (existingPid > 0) {
-            try {
-                process.kill(existingPid, 0);
-                throw new Error("Mimic Local is already running (PID " + existingPid + ").");
-            } catch (e) {
-                if (e.message && e.message.indexOf("already running") >= 0) throw e;
-                if (e.code !== "ESRCH") throw new Error("Mimic Local may already be running (PID " + existingPid + ").");
-            }
-        }
-        fs.unlinkSync(LOCK_PATH);
+        const fd = fs.openSync(LOCK_PATH, "wx");
+        fs.writeSync(fd, String(process.pid));
+        fs.closeSync(fd);
+        return;
     } catch (e) {
-        if (e.code !== "ENOENT") throw e;
+        if (e.code !== "EEXIST") throw e;
+        previousLock = fs.readFileSync(LOCK_PATH, "utf8");
     }
+
+    // A PID can be reused by an unrelated Windows process. Only a responsive
+    // Mimic health endpoint proves that this service instance is still active.
+    for (let attempt = 0; attempt < 8; attempt++) {
+        if (await isMimicServiceListening())
+            throw new Error("Mimic Local is already running.");
+        if (attempt < 7) await new Promise(resolve => setTimeout(resolve, 250));
+    }
+
+    const currentLock = fs.readFileSync(LOCK_PATH, "utf8");
+    if (currentLock !== previousLock)
+        throw new Error("Mimic Local is already starting.");
+    fs.unlinkSync(LOCK_PATH);
 
     const fd = fs.openSync(LOCK_PATH, "wx");
     fs.writeSync(fd, String(process.pid));
@@ -68,7 +109,7 @@ function listenOnAvailablePort(server: http.Server, port: number): Promise<numbe
 }
 
 (async() => {
-    acquireInstanceLock();
+    await acquireInstanceLock();
     console.log("[+] Starting local Mimic service...");
     await db.create();
 
