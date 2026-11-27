@@ -69,13 +69,19 @@ export default class ChampionPicker extends Vue {
     get selectableChampions(): number[] {
         if (!this.state) return [];
 
+        const query = this.searchTerm.trim().toLocaleLowerCase();
+        const matchesSearch = (id: number) => {
+            const champion = this.$parent.championDetails[id];
+            if (!champion) return false;
+            return !query || champion.name.toLocaleLowerCase().includes(query)
+                || champion.id.toLocaleLowerCase().includes(query)
+                || String(id).includes(query);
+        };
+
         // ARAM: Mayhem offers a subset directly; bans do not filter that subset.
         if (this.subsetChampions.length > 0) {
             return this.subsetChampions
-                .filter(id => {
-                    const champion = this.$parent.championDetails[id];
-                    return !!champion && champion.name.toLowerCase().includes(this.searchTerm.toLowerCase());
-                })
+                .filter(matchesSearch)
                 .sort((a, b) => this.$parent.championDetails[a].name.localeCompare(this.$parent.championDetails[b].name));
         }
 
@@ -90,7 +96,7 @@ export default class ChampionPicker extends Vue {
             .filter(x => bannedChamps.indexOf(x) === -1);
 
         return selectable
-            .filter(x => this.$parent.championDetails[x] && this.$parent.championDetails[x].name.toLocaleLowerCase().includes(this.searchTerm.trim().toLocaleLowerCase()))
+            .filter(matchesSearch)
             .sort((a, b) => this.$parent.championDetails[a].name.localeCompare(this.$parent.championDetails[b].name));
     }
 

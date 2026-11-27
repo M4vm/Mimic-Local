@@ -7,8 +7,8 @@
             <input ref="searchInput" v-model="searchTerm" type="text" class="search" autocomplete="off" spellcheck="false" placeholder="Search..." maxlength="24" autocorrect="off" autocapitalize="off">
 
             <div class="content">
-                <a class="champion-option" v-for="champId in selectableChampions">
-                    <img @click="selectChampion(champId)" :class="selectedChampion === champId && 'selected'" :src="getChampionImage(champId)">
+                <a class="champion-option" v-for="champId in selectableChampions" :key="champId" role="button" tabindex="0" @click="selectChampion(champId)" @keyup.enter="selectChampion(champId)" @keyup.space.prevent="selectChampion(champId)">
+                    <img :class="selectedChampion === champId && 'selected'" :src="getChampionImage(champId)">
                     <div class="name">{{ championName(champId) }}</div>
                 </a>
             </div>

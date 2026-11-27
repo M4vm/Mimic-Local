@@ -145,7 +145,7 @@ namespace Conduit
                 if (id < 0 || path == null || path.Length > 1024 || !path.StartsWith("/") || path.StartsWith("//")
                     || path.Contains("..") || path.Contains("\\") || path.Contains("\r") || path.Contains("\n")
                     || body != null && body.Length > 65536
-                    || !(method == "GET" || method == "POST" || method == "PUT" || method == "DELETE")) return;
+                    || !(method == "GET" || method == "POST" || method == "PUT" || method == "PATCH" || method == "DELETE")) return;
 
                 if (method == "GET" && path.StartsWith("/lol-game-data/assets/", StringComparison.Ordinal)
                     && (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
