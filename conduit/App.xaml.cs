@@ -13,6 +13,7 @@ namespace Conduit
         private MenuItem serverStatusMenuItem;
         private MenuItem leagueStatusMenuItem;
         private ConnectionManager manager;
+        private AboutWindow managementWindow;
         public LocalServerManager LocalServer { get; private set; }
         public event System.Action OnConnectedDevicesChanged;
         public System.Collections.Generic.Dictionary<string, string> ConnectedDevices
@@ -20,6 +21,17 @@ namespace Conduit
             get { lock (connectedDevices) return new System.Collections.Generic.Dictionary<string, string>(connectedDevices); }
         }
         public string LeagueStatus => manager == null ? "Searching for League of Legends..." : manager.LeagueStatus;
+        public bool IsLcuConnected => manager != null && manager.IsLeagueConnected;
+        public bool IsLeagueDetected
+        {
+            get
+            {
+                var status = LeagueStatus;
+                return status.IndexOf("detected", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || status.StartsWith("League is running", System.StringComparison.OrdinalIgnoreCase)
+                    || status.StartsWith("Connected to", System.StringComparison.OrdinalIgnoreCase);
+            }
+        }
 
         public App()
         {
@@ -46,7 +58,7 @@ namespace Conduit
                     codeMenuItem,
                     new MenuItem("Settings", (sender, ev) =>
                     {
-                        new AboutWindow().Show();
+                        ShowManagementWindow();
                     }),
                     new MenuItem("Quit", (a, b) => Shutdown())
                 })
@@ -56,12 +68,12 @@ namespace Conduit
             {
                 // Only open about if left mouse is used (otherwise right clicking opens both context menu and about).
                 if (b is MouseEventArgs args && args.Button == MouseButtons.Left)
-                    new AboutWindow().Show();
+                    ShowManagementWindow();
             };
 
             icon.BalloonTipClicked += (a, b) =>
             {
-                new AboutWindow().Show();
+                ShowManagementWindow();
             };
 
             LocalServer = new LocalServerManager();
@@ -74,11 +86,23 @@ namespace Conduit
             Persistence.OnHubCodeChanged += UpdateCodeMenuItemText;
             UpdateCodeMenuItemText();
 
-            // Unless we automatically launched at startup, display a bubble with info.
-            if (!Persistence.LaunchesAtStartup())
+        }
+
+        protected override void OnStartup(System.Windows.StartupEventArgs e)
+        {
+            base.OnStartup(e);
+            ShowManagementWindow();
+        }
+
+        public void ShowManagementWindow()
+        {
+            if (managementWindow == null)
             {
-                ShowNotification("Mimic Local is starting. Click this notification or the tray icon for server status and phone connection details.");
+                managementWindow = new AboutWindow();
+                managementWindow.Closed += (sender, args) => managementWindow = null;
             }
+            if (!managementWindow.IsVisible) managementWindow.Show();
+            managementWindow.Activate();
         }
 
         private void HandleDeviceChanged(string peer, string name, bool connected)

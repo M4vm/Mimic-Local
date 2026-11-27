@@ -25,6 +25,7 @@ namespace Conduit
         public event Action<string> OnLeagueStatusChanged;
         public event Action<string, string, bool> OnDeviceChanged;
         public string LeagueStatus => league.Status;
+        public bool IsLeagueConnected => league.IsConnected;
 
         public ConnectionManager(App app)
         {

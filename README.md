@@ -21,6 +21,8 @@ The phone interface and pairing service run on the League PC. No Mimic account o
 
 The service tries port `3000` first and selects the next available port if needed. Set `MIMIC_PORT` before starting Conduit to choose a different starting port. `MIMIC_LOCAL_ROOT` and `MIMIC_NODE` are optional install-layout overrides. The service advertises `_mimiclocal._tcp` through mDNS; Settings shows the `.local` name and detected LAN URLs. Scan the QR or use the displayed address, six digit code, and expiring pairing token. Multiple phones can connect to the same League session. League's local API password and lockfile details stay in Conduit on the PC. After dependencies are installed and the web app is built, core pairing and League controls work without internet. Champion and rune metadata is read from the running League client's local asset API; remote champion artwork is replaced with a local fallback.
 
+Conduit opens a desktop management window on startup with server controls, the LAN address and QR, League/LCU status, connected-device controls, and troubleshooting guidance.
+
 ## Developing Mimic
 
 Mimic is composed of three different components: **web**, **conduit** and **rift**. Please read the appropriate READMEs in the subdirectories for information on how to develop for the platform.

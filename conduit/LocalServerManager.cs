@@ -20,7 +20,8 @@ namespace Conduit
         private readonly object sync = new object();
         private readonly Timer restartTimer;
         private Process process;
-        private bool stopping;
+        private volatile bool stopping;
+        private volatile bool manuallyStopped;
         public string ControlToken { get; private set; }
 
         public event Action OnStatusChanged;
@@ -47,7 +48,7 @@ namespace Conduit
         {
             lock (sync)
             {
-                if (stopping || (process != null && !process.HasExited)) return;
+                if (stopping || manuallyStopped || (process != null && !process.HasExited)) return;
                 process = null;
                 Status = "Starting";
                 Error = null;
@@ -147,7 +148,7 @@ namespace Conduit
             if (stopping) return;
             Status = "Stopped";
             NotifyChanged();
-            restartTimer.Change(5000, Timeout.Infinite);
+            if (!manuallyStopped) restartTimer.Change(5000, Timeout.Infinite);
         }
 
         private void NotifyChanged()
@@ -202,17 +203,37 @@ namespace Conduit
                 || (bytes[0] == 192 && bytes[1] == 168);
         }
 
+        public void StartServer()
+        {
+            manuallyStopped = false;
+            Start();
+        }
+
+        public void StopServer()
+        {
+            manuallyStopped = true;
+            restartTimer.Change(Timeout.Infinite, Timeout.Infinite);
+            StopChild();
+            Status = "Stopped";
+            NotifyChanged();
+        }
+
         public void Stop()
         {
-            Process child;
             lock (sync)
             {
                 stopping = true;
                 restartTimer.Change(Timeout.Infinite, Timeout.Infinite);
-                child = process;
-                process = null;
             }
+            StopChild();
+            Status = "Stopped";
+            NotifyChanged();
+        }
 
+        private void StopChild()
+        {
+            Process child;
+            lock (sync) { child = process; process = null; }
             if (child == null) return;
             try
             {
@@ -225,8 +246,6 @@ namespace Conduit
             }
             catch { }
             child.Dispose();
-            Status = "Stopped";
-            NotifyChanged();
         }
     }
 }

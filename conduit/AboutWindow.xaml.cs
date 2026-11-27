@@ -30,7 +30,7 @@ namespace Conduit
             Logo.Source = Imaging.CreateBitmapSourceFromHIcon(Properties.Resources.mimic.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
             StartOnStartupCheckbox.IsChecked = Persistence.LaunchesAtStartup();
 
-            AboutTitle.Content = "Mimic Conduit v" + Program.VERSION;
+            AboutTitle.Content = "Mimic Local v" + Program.VERSION;
 
             refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             refreshTimer.Tick += (sender, args) => RefreshServerDetails();
@@ -48,6 +48,7 @@ namespace Conduit
             ConnectedDevicesPanel.Children.Clear();
             var app = (App)Application.Current;
             var devices = app.ConnectedDevices;
+            DevicesCountLabel.Content = "CONNECTED DEVICES (" + devices.Count + ")";
             if (devices.Count == 0)
             {
                 ConnectedDevicesPanel.Children.Add(new System.Windows.Controls.TextBlock { Text = "No phones are connected.", Margin = new Thickness(4) });
@@ -122,13 +123,16 @@ namespace Conduit
             var localServer = ((App)Application.Current).LocalServer;
             var app = (App)Application.Current;
             ServerStatusLabel.Text = "Server status: " + localServer.Status;
-            LeagueStatusLabel.Text = "League: " + app.LeagueStatus;
+            LeagueDetectedLabel.Text = "League client: " + (app.IsLeagueDetected ? "Detected" : "Not detected");
+            LcuStatusLabel.Text = "LCU connection: " + (app.IsLcuConnected ? "Connected" : app.LeagueStatus);
+            StartServerButton.IsEnabled = localServer.Status != "Running" && localServer.Status != "Starting";
+            StopServerButton.IsEnabled = localServer.Status == "Running" || localServer.Status == "Starting";
             var addresses = localServer.GetLanAddresses();
             if (localServer.Status == "Running" && addresses.Length > 0)
             {
-                ServerAddressLabel.Text = "Local: http://127.0.0.1:" + localServer.Port
-                    + " | Discovery: http://" + localServer.MdnsHost + ":" + localServer.Port
-                    + " | LAN: " + String.Join(", ", addresses.Select(address => "http://" + address + ":" + localServer.Port));
+                ServerAddressLabel.Text = "Port: " + localServer.Port + " | Access URL: http://" + addresses[0] + ":" + localServer.Port
+                    + "\nLocal: http://127.0.0.1:" + localServer.Port + " | Discovery: http://" + localServer.MdnsHost + ":" + localServer.Port
+                    + (addresses.Length > 1 ? "\nOther LAN IPs: " + String.Join(", ", addresses.Skip(1)) : "");
                 RenderCode();
             }
             else if (localServer.Status == "Running")
@@ -143,6 +147,33 @@ namespace Conduit
                 ConnectionQR.Visibility = Visibility.Hidden;
                 renderedQr = null;
             }
+            UpdateTroubleshooting(localServer, app);
+        }
+
+        private void UpdateTroubleshooting(LocalServerManager server, App app)
+        {
+            if (server.Status != "Running")
+                TroubleshootingLabel.Text = "The local web service is stopped. Use Start server. If it fails, build web/dist and rift/dist first, then confirm Node is installed or set MIMIC_NODE.\n" + (server.Error ?? "");
+            else if (!app.IsLeagueDetected)
+                TroubleshootingLabel.Text = "Start League of Legends and wait for its client to appear. If League is running as administrator, run Mimic at the same permission level so it can read the local lockfile.";
+            else if (!app.IsLcuConnected)
+                TroubleshootingLabel.Text = app.LeagueStatus + " Mimic will retry automatically. Keep the League client open while it reads its local connection details.";
+            else if (app.ConnectedDevices.Count == 0)
+                TroubleshootingLabel.Text = "Scan the current QR code from a phone on the same private Wi-Fi network, then approve the device here. If the page will not load, allow Mimic on the Windows Private network firewall profile and use the displayed LAN IP and port.";
+            else
+                TroubleshootingLabel.Text = "Server and League are connected. Phones on this LAN share the same League session; disconnect any device from the list above.";
+        }
+
+        private void StartServer(object sender, RoutedEventArgs e)
+        {
+            ((App)Application.Current).LocalServer.StartServer();
+            RefreshServerDetails();
+        }
+
+        private void StopServer(object sender, RoutedEventArgs e)
+        {
+            ((App)Application.Current).LocalServer.StopServer();
+            RefreshServerDetails();
         }
 
         /**
