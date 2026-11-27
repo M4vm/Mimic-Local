@@ -9,5 +9,5 @@ COPY tsconfig.json ./
 COPY src ./src
 RUN yarn bundle
 
-EXPOSE 51001
+EXPOSE 3000
 CMD ["node", "dist/index.js"]

@@ -74,3 +74,8 @@ export async function potentiallyUpdate(code: string, pubkey: string): Promise<b
     await database.run(`UPDATE conduit_instances SET public_key = ? WHERE code = ?`, pubkey, code);
     return true;
 }
+
+/** Closes the local database after the HTTP service has drained. */
+export async function close() {
+    if (database) await database.close();
+}

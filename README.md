@@ -18,11 +18,11 @@ This repository contains the source code for Mimic. [Looking for the page with f
 The phone interface and pairing service run on the League PC. No Mimic account or hosted Mimic service is used.
 
 1. Build the web interface: `cd web`, `yarn install`, then `yarn build`.
-2. Start the local service: `cd rift`, `yarn install`, then `yarn start`.
-3. Start Conduit and League. Conduit connects to the service at `127.0.0.1:51001` and shows a QR code for the PC's LAN address.
-4. Scan the QR code from a phone connected to the same local network. Approve the device on the PC when prompted.
+2. Build the service: `cd rift`, `yarn install`, then `yarn bundle`.
+3. Start Conduit. It starts the local service automatically, then shows its status and LAN address in Settings.
+4. Start League, then scan the QR code from a phone connected to the same local network. Approve the device on the PC when prompted.
 
-The service listens on port `51001`. League's local API password and lockfile details remain inside Conduit on the PC and are not sent to the web client.
+The service tries port `3000` first and selects the next available port if needed. Set `MIMIC_PORT` before starting Conduit to choose a different starting port. Set `MIMIC_LOCAL_ROOT` if the built `web/dist` and `rift/dist` folders are outside the app's detected repository layout, or `MIMIC_NODE` if Node is not on `PATH`. The service binds to all interfaces, and the Settings window refreshes its LAN address when network interfaces change. League's local API password and lockfile details remain inside Conduit on the PC and are not sent to the web client.
 
 ## Developing Mimic
 
@@ -30,9 +30,9 @@ Mimic is composed of three different components: **web**, **conduit** and **rift
 
 - [**Web**](/web) is the user interface presented to users. It uses Vue with Typescript and handles the actual controlling of the client.
 
-- [**Conduit**](/conduit) is the Windows application that redirects client traffic to the mobile website. It is written in C# and uses Websockets to connect to both the LCU and the mobile client.
+- [**Conduit**](/conduit) is the Windows application that discovers the local League client and starts the LAN service. It is written in C# and uses WebSockets to connect to the LCU and mobile clients.
 
-- [**Rift**](/rift) is a Node/Express application that is responsible for tunneling a `Web <-> Conduit` connection through a central server. It also keeps track of the 6-digit codes issued to clients, doing so by signing JWT tokens. It does not get into contact with any raw data, since all traffic is end-to-end encrypted.
+- [**Local service**](/rift) is a Node/Express application that serves the web interface and relays `Web <-> Conduit` connections on the LAN.
 
 ## License
 

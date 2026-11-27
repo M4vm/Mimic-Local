@@ -1,0 +1,199 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace Conduit
+{
+    /** Starts and owns the local Node service for the lifetime of Mimic. */
+    class LocalServerManager
+    {
+        private readonly object sync = new object();
+        private readonly Timer restartTimer;
+        private Process process;
+        private bool stopping;
+
+        public event Action OnStatusChanged;
+        public string Status { get; private set; } = "Starting";
+        public int Port { get; private set; } = Program.DEFAULT_PORT;
+        public string Error { get; private set; }
+
+        public LocalServerManager()
+        {
+            restartTimer = new Timer(_ => Start(), null, Timeout.Infinite, Timeout.Infinite);
+        }
+
+        public void Start()
+        {
+            lock (sync)
+            {
+                if (stopping || (process != null && !process.HasExited)) return;
+                process = null;
+                Status = "Starting";
+                Error = null;
+                NotifyChanged();
+            }
+
+            try
+            {
+                var serviceRoot = FindServiceRoot();
+                var nodeScript = Path.Combine(serviceRoot, "rift", "dist", "index.js");
+                var webIndex = Path.Combine(serviceRoot, "web", "dist", "index.html");
+                if (!File.Exists(nodeScript) || !File.Exists(webIndex))
+                    throw new FileNotFoundException("Build the local service and web interface before starting Mimic.");
+
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = Environment.GetEnvironmentVariable("MIMIC_NODE") ?? "node",
+                    Arguments = "\"" + nodeScript + "\"",
+                    WorkingDirectory = Path.Combine(serviceRoot, "rift"),
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    RedirectStandardInput = true,
+                    CreateNoWindow = true
+                };
+                startInfo.EnvironmentVariables["PORT"] = Environment.GetEnvironmentVariable("MIMIC_PORT") ?? Program.DEFAULT_PORT.ToString();
+
+                var child = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
+                child.OutputDataReceived += HandleOutput;
+                child.ErrorDataReceived += HandleError;
+                child.Exited += HandleExit;
+                if (!child.Start()) throw new InvalidOperationException("The local service process did not start.");
+                child.BeginOutputReadLine();
+                child.BeginErrorReadLine();
+
+                lock (sync) process = child;
+            }
+            catch (Exception ex)
+            {
+                Status = "Stopped";
+                Error = ex.Message;
+                NotifyChanged();
+                restartTimer.Change(5000, Timeout.Infinite);
+            }
+        }
+
+        private void HandleOutput(object sender, DataReceivedEventArgs e)
+        {
+            if (String.IsNullOrWhiteSpace(e.Data)) return;
+            var match = Regex.Match(e.Data, @"^MIMIC_SERVER_READY\s+(\d+)\s+(.+)$");
+            if (match.Success)
+            {
+                int port;
+                if (Int32.TryParse(match.Groups[1].Value, out port))
+                {
+                    Port = port;
+                    Program.SetLocalPort(port);
+                    Status = "Running";
+                    Error = null;
+                    NotifyChanged();
+                }
+            }
+            else if (e.Data == "MIMIC_SERVER_STOPPED")
+            {
+                Status = "Stopped";
+                NotifyChanged();
+            }
+        }
+
+        private void HandleError(object sender, DataReceivedEventArgs e)
+        {
+            if (String.IsNullOrWhiteSpace(e.Data)) return;
+            Error = e.Data;
+            DebugLogger.Global.WriteError("Local server: " + e.Data);
+        }
+
+        private void HandleExit(object sender, EventArgs e)
+        {
+            if (stopping) return;
+            Status = "Stopped";
+            NotifyChanged();
+            restartTimer.Change(5000, Timeout.Infinite);
+        }
+
+        private void NotifyChanged()
+        {
+            OnStatusChanged?.Invoke();
+        }
+
+        private static string FindServiceRoot()
+        {
+            var configured = Environment.GetEnvironmentVariable("MIMIC_LOCAL_ROOT");
+            if (!String.IsNullOrWhiteSpace(configured) && Directory.Exists(configured)) return configured;
+
+            var candidates = new[] { AppDomain.CurrentDomain.BaseDirectory, Environment.CurrentDirectory };
+            foreach (var candidate in candidates)
+            {
+                var directory = new DirectoryInfo(candidate);
+                while (directory != null)
+                {
+                    if (File.Exists(Path.Combine(directory.FullName, "rift", "dist", "index.js"))
+                        && File.Exists(Path.Combine(directory.FullName, "web", "dist", "index.html")))
+                        return directory.FullName;
+                    directory = directory.Parent;
+                }
+            }
+            throw new DirectoryNotFoundException("Could not locate the built Mimic Local service. Set MIMIC_LOCAL_ROOT to the repository or install directory.");
+        }
+
+        public string[] GetLanAddresses()
+        {
+            try
+            {
+                return NetworkInterface.GetAllNetworkInterfaces()
+                    .Where(x => x.OperationalStatus == OperationalStatus.Up && x.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                    .OrderByDescending(x => x.NetworkInterfaceType == NetworkInterfaceType.Ethernet || x.NetworkInterfaceType == NetworkInterfaceType.Wireless80211)
+                    .SelectMany(x => x.GetIPProperties().UnicastAddresses)
+                    .Where(x => x.Address.AddressFamily == AddressFamily.InterNetwork
+                        && !IPAddress.IsLoopback(x.Address)
+                        && !x.Address.ToString().StartsWith("169.254."))
+                    .Select(x => x.Address.ToString())
+                    .Distinct()
+                    .OrderByDescending(IsPrivateAddress)
+                    .ToArray();
+            }
+            catch { return new string[0]; }
+        }
+
+        private static bool IsPrivateAddress(string address)
+        {
+            var bytes = IPAddress.Parse(address).GetAddressBytes();
+            return bytes[0] == 10
+                || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
+                || (bytes[0] == 192 && bytes[1] == 168);
+        }
+
+        public void Stop()
+        {
+            Process child;
+            lock (sync)
+            {
+                stopping = true;
+                restartTimer.Change(Timeout.Infinite, Timeout.Infinite);
+                child = process;
+                process = null;
+            }
+
+            if (child == null) return;
+            try
+            {
+                if (!child.HasExited)
+                {
+                    child.StandardInput.WriteLine("shutdown");
+                    child.StandardInput.Flush();
+                    if (!child.WaitForExit(6500)) child.Kill();
+                }
+            }
+            catch { }
+            child.Dispose();
+            Status = "Stopped";
+            NotifyChanged();
+        }
+    }
+}

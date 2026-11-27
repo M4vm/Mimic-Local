@@ -8,7 +8,7 @@ Rift is built using [Node.js](https://nodejs.org) and [TypeScript](https://www.t
 
 You will need Node.js and Yarn. The web client must be built before starting the service.
 
-Build the phone interface with `cd web && yarn install && yarn build`. Then start this service with `cd rift && yarn install && yarn start`. It listens on port `51001` on all interfaces; open `http://<PC-LAN-address>:51001/` from a phone on the same network. Conduit connects to `127.0.0.1:51001` and retains the League client's local credentials only on the PC.
+Build the phone interface with `cd web && yarn install && yarn build`, then compile the service with `cd rift && yarn install && yarn bundle`. Starting Conduit launches `rift/dist/index.js` automatically. It binds to all interfaces, tries port `3000` first, and checks the next 100 ports when the selected port is occupied. Set `MIMIC_PORT` before launching Conduit to choose another starting port. The Conduit Settings window shows the current status, `127.0.0.1` URL, and LAN address; these refresh when network interfaces change. The service also exposes `GET /api/status`, which reports current IPv4 addresses and the active port. Conduit connects over loopback, and League's local credentials remain only on the PC. On quit, Conduit asks the service to drain its WebSocket sessions and close cleanly. A process lock prevents a second service instance from starting.
 
 During development, you can use `yarn watch` to automatically compile TypeScript files once they are edited. However, it is recommended to simply use `yarn start` to start the application, since this will also compile all TypeScript files into Javascript files.
 

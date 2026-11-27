@@ -51,6 +51,14 @@ export default class WebSocketManager {
         }, 10000);
     }
 
+    /** Closes every peer before the HTTP server performs a graceful shutdown. */
+    public close() {
+        this.mobileServer.clients.forEach(client => client.close());
+        this.conduitServer.clients.forEach(client => client.close());
+        this.mobileServer.close();
+        this.conduitServer.close();
+    }
+
     /**
      * Handles a on("upgrade") from a HTTP(s) server to select which websocket
      * server should handle the specified request. If an invalid path is given,
@@ -75,8 +83,8 @@ export default class WebSocketManager {
     };
 
     /**
-     * Ensures that a Conduit client connecting to us has a valid JWT
-     * and a proper public key. Closes the connection if the request is invalid.
+     * Ensures that a Conduit client connecting to this local service has a valid
+     * registered code and matching public key.
      */
     private verifyConduitClient: VerifyClientCallbackAsync = async (info, cb) => {
         try {
@@ -105,8 +113,8 @@ export default class WebSocketManager {
 
     /**
      * Handles a new incoming connection to the conduit endpoint. Checks that the
-     * connection is not a dupe and registers it locally. This is only called after JWT
-     * validation, so we know that the code is good.
+     * connection is not a dupe and registers it locally. This is only called after
+     * local code and public-key validation.
      */
     private handleConduitConnection = async (ws: WebSocket, request: IncomingMessage) => {
         const code = request.code;

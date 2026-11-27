@@ -1,11 +1,25 @@
 import * as express from "express";
 import * as bodyParser from "body-parser";
+import * as os from "os";
 
 import * as db from "./database";
 
 // The browser app and API share one origin, so cross-origin access is unnecessary.
 const app = express();
 app.use(bodyParser.json());
+
+app.get("/api/status", (req, res) => {
+    const addresses: string[] = [];
+    const interfaces = os.networkInterfaces();
+    Object.keys(interfaces).forEach(name => {
+        (interfaces[name] || []).forEach(address => {
+            if (address.family === "IPv4" && !address.internal && addresses.indexOf(address.address) < 0)
+                addresses.push(address.address);
+        });
+    });
+    const port = req.app.get("mimicPort") || 3000;
+    res.json({ running: true, port, addresses, urls: addresses.map(address => "http://" + address + ":" + port) });
+});
 
 // Register this local Conduit instance and return its LAN pairing code.
 app.post("/register", async (req, res) => {

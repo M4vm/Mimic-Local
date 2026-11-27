@@ -9,7 +9,9 @@ namespace Conduit
     {
         private NotifyIcon icon;
         private MenuItem codeMenuItem;
+        private MenuItem serverStatusMenuItem;
         private ConnectionManager manager;
+        public LocalServerManager LocalServer { get; private set; }
 
         public App()
         {
@@ -17,6 +19,7 @@ namespace Conduit
             {
                 Enabled = false
             };
+            serverStatusMenuItem = new MenuItem { Enabled = false, Text = "Local server: starting" };
 
             icon = new NotifyIcon
             {
@@ -29,6 +32,7 @@ namespace Conduit
                     {
                         Enabled = false
                     },
+                    serverStatusMenuItem,
                     codeMenuItem,
                     new MenuItem("Settings", (sender, ev) =>
                     {
@@ -50,14 +54,16 @@ namespace Conduit
                 new AboutWindow().Show();
             };
 
-            manager = new ConnectionManager(this);
+            LocalServer = new LocalServerManager();
+            LocalServer.OnStatusChanged += HandleLocalServerStatusChanged;
+            LocalServer.Start();
             Persistence.OnHubCodeChanged += UpdateCodeMenuItemText;
             UpdateCodeMenuItemText();
 
             // Unless we automatically launched at startup, display a bubble with info.
             if (!Persistence.LaunchesAtStartup())
             {
-                ShowNotification("Mimic runs locally. Start the local Mimic service, then click this notification or the tray icon for phone connection details.");
+                ShowNotification("Mimic Local is starting. Click this notification or the tray icon for server status and phone connection details.");
             }
         }
 
@@ -75,6 +81,27 @@ namespace Conduit
             {
                 codeMenuItem.Text = "Access Code: " + code;
             }
+        }
+
+        private void HandleLocalServerStatusChanged()
+        {
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+            Dispatcher.BeginInvoke(new System.Action(() =>
+            {
+                serverStatusMenuItem.Text = "Local server: " + LocalServer.Status + " (port " + LocalServer.Port + ")";
+                if (LocalServer.Status == "Running" && manager == null)
+                    manager = new ConnectionManager(this);
+                UpdateCodeMenuItemText();
+            }));
+        }
+
+        protected override void OnExit(System.Windows.ExitEventArgs e)
+        {
+            Persistence.OnHubCodeChanged -= UpdateCodeMenuItemText;
+            if (manager != null) manager.Close();
+            if (LocalServer != null) LocalServer.Stop();
+            icon.Visible = false;
+            base.OnExit(e);
         }
 
         /**

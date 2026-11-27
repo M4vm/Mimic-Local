@@ -7,6 +7,8 @@ using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 using System.Net;
 using System.Net.Sockets;
+using System.Linq;
+using System.Windows.Threading;
 
 namespace Conduit
 {
@@ -15,6 +17,9 @@ namespace Conduit
     /// </summary>
     public partial class AboutWindow : Window
     {
+        private readonly DispatcherTimer refreshTimer;
+        private string renderedQr;
+
         public AboutWindow()
         {
             InitializeComponent();
@@ -23,36 +28,73 @@ namespace Conduit
 
             AboutTitle.Content = "Mimic Conduit v" + Program.VERSION;
 
-            if (Persistence.GetHubCode() != null)
-            {
-                RenderCode();
-            }
+            refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            refreshTimer.Tick += (sender, args) => RefreshServerDetails();
+            refreshTimer.Start();
+            RefreshServerDetails();
             Persistence.OnHubCodeChanged += RenderCode;
+            ((App)Application.Current).LocalServer.OnStatusChanged += RefreshServerDetails;
         }
 
         /**
-         * Renders the current hub code. This assumes that a hub token exists and doesn't check for null.
+         * Renders the current local pairing code and LAN QR address.
          */
         private void RenderCode()
         {
             Dispatcher.Invoke(() =>
             {
+                var code = Persistence.GetHubCode();
+                if (String.IsNullOrEmpty(code)) return;
+                var localServer = ((App)Application.Current).LocalServer;
+                var address = localServer.GetLanAddresses().FirstOrDefault();
+                if (String.IsNullOrEmpty(address)) address = "127.0.0.1";
+                var qrValue = "http://" + address + ":" + localServer.Port + "/?code=" + code;
+                if (qrValue == renderedQr && ConnectionQR.Visibility == Visibility.Visible) return;
                 QRCodeGenerator qrGenerator = new QRCodeGenerator();
-                var address = Dns.GetHostEntry(Dns.GetHostName()).AddressList
-                    .FirstOrDefault(x => x.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(x));
-                var host = address == null ? "127.0.0.1" : address.ToString();
-                QRCodeData qrCodeData = qrGenerator.CreateQrCode("http://" + host + ":51001/?code=" + Persistence.GetHubCode(), QRCodeGenerator.ECCLevel.Q);
+                QRCodeData qrCodeData = qrGenerator.CreateQrCode(qrValue, QRCodeGenerator.ECCLevel.Q);
                 XamlQRCode qrCode = new XamlQRCode(qrCodeData);
 
                 ConnectionQR.Source = qrCode.GetGraphic(20);
                 ConnectionQR.Visibility = Visibility.Visible;
+                renderedQr = qrValue;
 
-                CodeLabel.Content = Persistence.GetHubCode();
+                CodeLabel.Content = code;
                 CodeLabel.Visibility = Visibility.Visible;
 
                 ConnectionSteps.Visibility = Visibility.Visible;
                 NoCodeText.Visibility = Visibility.Hidden;
             });
+        }
+
+        private void RefreshServerDetails()
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(RefreshServerDetails));
+                return;
+            }
+
+            var localServer = ((App)Application.Current).LocalServer;
+            ServerStatusLabel.Text = "Server status: " + localServer.Status;
+            var addresses = localServer.GetLanAddresses();
+            if (localServer.Status == "Running" && addresses.Length > 0)
+            {
+                ServerAddressLabel.Text = "Local: http://127.0.0.1:" + localServer.Port + "  LAN: http://" + addresses[0] + ":" + localServer.Port
+                    + (addresses.Length > 1 ? " (and " + (addresses.Length - 1) + " more)" : "");
+                if (Persistence.GetHubCode() != null) RenderCode();
+            }
+            else if (localServer.Status == "Running")
+            {
+                ServerAddressLabel.Text = "LAN address unavailable; connect to a private network.";
+                ConnectionQR.Visibility = Visibility.Hidden;
+                renderedQr = null;
+            }
+            else
+            {
+                ServerAddressLabel.Text = localServer.Error ?? "Waiting for the local service to start...";
+                ConnectionQR.Visibility = Visibility.Hidden;
+                renderedQr = null;
+            }
         }
 
         /**
@@ -103,7 +145,9 @@ namespace Conduit
          */
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            refreshTimer.Stop();
             Persistence.OnHubCodeChanged -= RenderCode;
+            ((App)Application.Current).LocalServer.OnStatusChanged -= RefreshServerDetails;
         }
 
         private void HandleStartupChange(object sender, EventArgs e)
