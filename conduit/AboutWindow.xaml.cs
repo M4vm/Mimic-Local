@@ -143,6 +143,11 @@ namespace Conduit
             }
             else
             {
+                // Pairing tokens live in the Rift process. Discard the displayed token
+                // while it is stopped so the next start requests a token from the new process.
+                pairingToken = null;
+                pairingCode = null;
+                pairingTokenExpires = DateTime.MinValue;
                 ServerAddressLabel.Text = localServer.Error ?? "Waiting for the local service to start...";
                 ConnectionQR.Visibility = Visibility.Hidden;
                 renderedQr = null;

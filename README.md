@@ -40,6 +40,7 @@ Champion, summoner spell, and rune metadata is loaded from the running League cl
 - If the page does not load, confirm the management window says **Server status: Running**, then use its current LAN URL. Allow Mimic through Windows Firewall on the Private network profile if prompted.
 - If League shows as detected but the LCU is not connected, make sure Conduit and League run at the same privilege level and allow a few seconds for automatic reconnection.
 - If a phone reports **Connection to host closed** when champion select opens, check that the Conduit build completed successfully and restart the local service from the management window. Visual Studio builds now regenerate Rift's bundle; older manually started services may still be using a stale bundle.
+- If a phone reports **The connection closed unexpectedly** during pairing, scan the current QR code again after restarting the service. Pairing tokens belong to the running service and are refreshed by Conduit after a restart.
 - If the page was already open during a web rebuild, reload it so the browser's service worker can pick up the new bundle.
 
 Conduit opens a desktop management window on startup with server controls, the LAN address and QR, League/LCU status, connected-device controls, and troubleshooting guidance.
