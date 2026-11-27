@@ -7,7 +7,8 @@
                 opening the local Mimic window on your computer. Your phone must be on the same local network.</p>
 
             <code-entry class="code" v-model="code"></code-entry>
-            <lcu-button class="button" :disabled="code.length !== 6" @click="connect">Connect!</lcu-button>
+            <input class="pairing-token" v-model="pairingToken" placeholder="Temporary pairing token from the QR code">
+            <lcu-button class="button" :disabled="code.length !== 6 || pairingToken.length !== 64" @click="connect">Connect!</lcu-button>
         </template>
 
         <!-- Failed getting a public key. Either the computer is offline or the code is incorrect. -->
@@ -74,6 +75,7 @@
         @Prop()
         socket: RiftSocket;
         code = localStorage ? localStorage.getItem("conduitID") || "" : "";
+        pairingToken = "";
 
         mounted() {
             // On our first mount, check if we have a code from the query string. If we do,
@@ -82,22 +84,25 @@
             if (!didFirstMount) {
                 didFirstMount = true;
 
-                const match = /\?code=(\d+)$/.exec(location.search);
-                if (!match) return;
+                const params = new URLSearchParams(location.search);
+                const code = params.get("code");
+                const token = params.get("pair");
+                if (!code || !token) return;
 
                 // Clear the code from the URL in case the user ends up adding it to the homescreen.
                 // The code gets saved anyway and this saves us the inconvenience of the user linking it to
                 // their homescreen and then getting their code changed.
                 window.history.replaceState("", "", window.location.pathname);
 
-                this.code = match[1];
+                this.code = code;
+                this.pairingToken = token;
                 this.connect();
             }
         }
 
         connect() {
             if (localStorage) localStorage.setItem("conduitID", this.code);
-            this.$emit("connect", this.code);
+            this.$emit("connect", this.code, this.pairingToken);
         }
 
         get didFailPubkey() {
@@ -150,4 +155,9 @@
         .button
             width 70%
             margin-bottom 30px
+
+        .pairing-token
+            width 70%
+            margin-bottom 20px
+            font-size 18px
 </style>

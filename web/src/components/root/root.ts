@@ -177,11 +177,11 @@ export default class Root extends Vue {
     /**
      * Automatically (re)connects to the websocket.
      */
-    private connect(code: string) {
+    private connect(code: string, pairingToken: string) {
         this.connecting = true;
 
         try {
-            this.socket = new RiftSocket(code);
+            this.socket = new RiftSocket(code, pairingToken);
 
             this.socket.onopen = () => {
                 this.connected = true;

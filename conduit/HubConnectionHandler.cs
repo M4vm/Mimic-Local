@@ -14,6 +14,7 @@ namespace Conduit
         private Dictionary<string, MobileConnectionHandler> connections = new Dictionary<string, MobileConnectionHandler>();
 
         public event Action OnClose;
+        public event Action<string, string, bool> OnDeviceChanged;
         private bool hasClosed = false;
 
         public HubConnectionHandler(LeagueConnection league)
@@ -26,6 +27,7 @@ namespace Conduit
                     + "?code=" + Uri.EscapeDataString(Persistence.GetHubCode())
                     + "&publicKey=" + Uri.EscapeDataString(CryptoHelpers.ExportPublicKey())
             );
+            socket.CustomHeaders["Origin"] = Program.HUB;
 
             socket.OnMessage += HandleMessage;
             socket.OnClose += (sender, ev) =>
@@ -82,7 +84,7 @@ namespace Conduit
                 connections.Add(contents[1], new MobileConnectionHandler(league, msg =>
                 {
                     socket.Send("[" + (long) RiftOpcode.Reply + ",\"" + contents[1] + "\"," + msg + "]");
-                }));
+                }, (string)contents[1], (peer, name, connected) => OnDeviceChanged?.Invoke(peer, name, connected)));
             }
             else if (contents[0] == (long) RiftOpcode.Message)
             {
@@ -97,6 +99,14 @@ namespace Conduit
                 connections[contents[1]].OnClose();
                 connections.Remove(contents[1]);
             }
+        }
+
+        public void DisconnectPeer(string peer)
+        {
+            if (socket == null || socket.ReadyState != WebSocketState.Open || !connections.ContainsKey(peer)) return;
+            socket.Send("[" + (long)RiftOpcode.Disconnect + ",\"" + peer + "\"]");
+            connections[peer].OnClose();
+            connections.Remove(peer);
         }
     }
 
@@ -115,6 +125,9 @@ namespace Conduit
         Close = 3,
 
         // Send a message to a mobile connected peer.
-        Reply = 7
+        Reply = 7,
+
+        // Desktop requests that Rift closes a phone connection.
+        Disconnect = 9
     }
 }

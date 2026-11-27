@@ -7,6 +7,8 @@ import { Socket } from "net";
 import { IncomingMessage } from "http";
 import { URL } from "url";
 import { RiftOpcode } from "./types";
+import * as pairing from "./pairing";
+import * as os from "os";
 
 /**
  * Represents a single mobile connection to a specific Conduit instance. The
@@ -30,11 +32,12 @@ export default class WebSocketManager {
     private mobileToConduitMap = new Map<WebSocket, MobileConnection>();
 
     constructor() {
-        this.mobileServer = new WebSocketServer({ noServer: true });
+        this.mobileServer = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024, verifyClient: this.verifyMobileClient });
         this.mobileServer.on("connection", this.handleMobileConnection);
 
         this.conduitServer = new WebSocketServer({
             noServer: true,
+            maxPayload: 1024 * 1024,
             verifyClient: this.verifyConduitClient
         });
         this.conduitServer.on("connection", this.handleConduitConnection);
@@ -66,6 +69,14 @@ export default class WebSocketManager {
      */
     public handleUpgradeRequest = async (request: IncomingMessage, socket: Socket, head: Buffer) => {
         if (!request.url) return socket.destroy();
+        if (!this.isPrivatePeer(request)) return socket.destroy();
+        const origin = request.headers.origin;
+        const host = request.headers.host;
+        if (!origin || !host) return socket.destroy();
+        try {
+            const parsedOrigin = new URL(origin);
+            if (parsedOrigin.host !== host || parsedOrigin.protocol !== "http:" || !this.isAllowedHost(host)) return socket.destroy();
+        } catch (_) { return socket.destroy(); }
         const pathname = url.parse(request.url).pathname;
 
         if (pathname === "/conduit") {
@@ -80,6 +91,38 @@ export default class WebSocketManager {
             console.log("[-] Received upgrade request for invalid URL: " + request.url);
             socket.destroy();
         }
+    };
+
+    private isAllowedHost(host: string): boolean {
+        const hostname = host.replace(/:\d+$/, "").replace(/^\[|\]$/g, "").toLowerCase();
+        if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1") return true;
+        const interfaces = os.networkInterfaces();
+        for (const name of Object.keys(interfaces)) {
+            for (const address of interfaces[name] || []) if (address.address.toLowerCase() === hostname) return true;
+        }
+        const localName = os.hostname().toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/^-+|-+$/g, "").substring(0, 55);
+        return hostname === (localName || "mimic-local") + ".local";
+    }
+
+    private isPrivatePeer(request: IncomingMessage): boolean {
+        const address = (request.socket.remoteAddress || "").replace(/^::ffff:/, "");
+        if (address === "::1" || /^(fc|fd|fe80:)/i.test(address)) return true;
+        const parts = address.split(".").map(Number);
+        if (parts.length !== 4 || parts.some(x => !Number.isInteger(x) || x < 0 || x > 255)) return false;
+        return parts[0] === 10 || parts[0] === 127 || parts[0] === 169 && parts[1] === 254
+            || parts[0] === 192 && parts[1] === 168
+            || parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31;
+    }
+
+    private verifyMobileClient: VerifyClientCallbackAsync = (info, cb) => {
+        try {
+            const requestUrl = new URL("http://localhost" + info.req.url!);
+            const code = requestUrl.searchParams.get("code") || "";
+            const token = requestUrl.searchParams.get("pair") || "";
+            if (!/^\d{6}$/.test(code) || !pairing.validate(code, token)) return cb(false, 401, "Pairing required");
+            info.req.code = code;
+            cb(true);
+        } catch (_) { cb(false, 400, "Invalid request"); }
     };
 
     /**
@@ -148,7 +191,10 @@ export default class WebSocketManager {
      */
     private handleConduitMessage = (ws: WebSocket) => async (msg: string) => {
         try {
-            const [op, ...args] = JSON.parse(msg);
+            if (Buffer.byteLength(msg) > 256 * 1024) throw new Error("Message too large");
+            const parsed = JSON.parse(msg);
+            if (!Array.isArray(parsed) || parsed.length < 1 || typeof parsed[0] !== "number") throw new Error("Invalid message");
+            const [op, ...args] = parsed;
 
             if (op === RiftOpcode.REPLY) {
                 const [peer, message] = args;
@@ -159,6 +205,10 @@ export default class WebSocketManager {
                 if (!entry) return;
 
                 entry.socket.send(JSON.stringify([RiftOpcode.RECEIVE, message]));
+            } else if (op === RiftOpcode.DISCONNECT) {
+                const peer = args[0];
+                const entry = this.conduitToMobileMap.get(ws)!.find(x => x.uuid === peer);
+                if (entry) entry.socket.close(4001, "Disconnected by desktop");
             } else {
                 // Just disconnect them.
                 throw new Error("Conduit sent invalid opcode.");
@@ -174,7 +224,7 @@ export default class WebSocketManager {
      * Handles a new incoming connection to the mobile endpoint. Only really hooks up
      * event handlers.
      */
-    private handleMobileConnection = async (ws: WebSocket) => {
+    private handleMobileConnection = async (ws: WebSocket, request: IncomingMessage) => {
         console.log("[+] Got a new mobile connection.");
 
         // If we were connected to a conduit instance, send it a message that we closed.
@@ -203,13 +253,17 @@ export default class WebSocketManager {
      */
     private handleMobileMessage = (ws: WebSocket) => async (msg: string) => {
         try {
-            const [op, ...args] = JSON.parse(msg);
+            if (Buffer.byteLength(msg) > 256 * 1024) throw new Error("Message too large");
+            const parsed = JSON.parse(msg);
+            if (!Array.isArray(parsed) || parsed.length < 1 || typeof parsed[0] !== "number") throw new Error("Invalid message");
+            const [op, ...args] = parsed;
 
             if (op === RiftOpcode.CONNECT) {
                 // If this client is trying to connect while already connected, close.
                 if (this.mobileToConduitMap.has(ws)) return ws.close();
 
                 const [code] = args;
+                if (code !== request.code) return ws.close();
                 const done = (result: string | null) => ws.send(JSON.stringify([RiftOpcode.CONNECT_PUBKEY, result]));
 
                 // Look up public key, send null if it doesn't exist.

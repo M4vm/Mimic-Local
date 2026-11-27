@@ -7,12 +7,18 @@ namespace Conduit
     /// </summary>
     public partial class App : System.Windows.Application
     {
+        private readonly System.Collections.Generic.Dictionary<string, string> connectedDevices = new System.Collections.Generic.Dictionary<string, string>();
         private NotifyIcon icon;
         private MenuItem codeMenuItem;
         private MenuItem serverStatusMenuItem;
         private MenuItem leagueStatusMenuItem;
         private ConnectionManager manager;
         public LocalServerManager LocalServer { get; private set; }
+        public event System.Action OnConnectedDevicesChanged;
+        public System.Collections.Generic.Dictionary<string, string> ConnectedDevices
+        {
+            get { lock (connectedDevices) return new System.Collections.Generic.Dictionary<string, string>(connectedDevices); }
+        }
         public string LeagueStatus => manager == null ? "Searching for League of Legends..." : manager.LeagueStatus;
 
         public App()
@@ -63,6 +69,7 @@ namespace Conduit
             LocalServer.Start();
             manager = new ConnectionManager(this);
             manager.OnLeagueStatusChanged += HandleLeagueStatusChanged;
+            manager.OnDeviceChanged += HandleDeviceChanged;
             leagueStatusMenuItem.Text = "League: " + manager.LeagueStatus;
             Persistence.OnHubCodeChanged += UpdateCodeMenuItemText;
             UpdateCodeMenuItemText();
@@ -73,6 +80,19 @@ namespace Conduit
                 ShowNotification("Mimic Local is starting. Click this notification or the tray icon for server status and phone connection details.");
             }
         }
+
+        private void HandleDeviceChanged(string peer, string name, bool connected)
+        {
+            lock (connectedDevices)
+            {
+                if (connected) connectedDevices[peer] = name;
+                else connectedDevices.Remove(peer);
+            }
+            if (!Dispatcher.HasShutdownStarted && !Dispatcher.HasShutdownFinished)
+                Dispatcher.BeginInvoke(new System.Action(() => OnConnectedDevicesChanged?.Invoke()));
+        }
+
+        public void DisconnectDevice(string peer) => manager?.DisconnectDevice(peer);
 
         /**
          * Updates the code menu item with the current code, if it has changed.

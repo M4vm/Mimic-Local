@@ -21,14 +21,20 @@ namespace Conduit
 
         private SendMessageDelegate Send;
         private SendMessageDelegate SendRaw;
+        private byte[] key;
+        private readonly string peerId;
+        private readonly Action<string, string, bool> deviceChanged;
+        private bool registered;
 
-        public MobileConnectionHandler(LeagueConnection league, SendMessageDelegate send)
+        public MobileConnectionHandler(LeagueConnection league, SendMessageDelegate send, string peerId, Action<string, string, bool> deviceChanged)
         {
             this.league = league;
             this.league.OnWebsocketEvent += HandleLeagueEvent;
 
             this.SendRaw = send;
-            this.Send = msg => SendRaw(msg);
+            this.peerId = peerId;
+            this.deviceChanged = deviceChanged;
+            this.Send = msg => SendRaw("\"" + CryptoHelpers.EncryptAES(key, msg) + "\"");
         }
 
         /**
@@ -37,6 +43,7 @@ namespace Conduit
         public void OnClose()
         {
             this.league.OnWebsocketEvent -= HandleLeagueEvent;
+            if (registered) deviceChanged(peerId, null, false);
         }
 
         /**
@@ -44,6 +51,11 @@ namespace Conduit
          */
         public void HandleMessage(dynamic msg)
         {
+            if (msg is string && key != null)
+            {
+                try { msg = SimpleJson.DeserializeObject(CryptoHelpers.DecryptAES(key, (string)msg)); }
+                catch { return; }
+            }
             if (!(msg is JsonArray)) return;
 
             if (msg[0] == (long) MobileOpcode.Secret)
@@ -57,11 +69,18 @@ namespace Conduit
                 }
 
                 dynamic contents = SimpleJson.DeserializeObject(info);
-                if (contents["identity"] == null || contents["device"] == null || contents["browser"] == null) return;
+                if (contents["identity"] == null || contents["device"] == null || contents["browser"] == null || contents["secret"] == null) return;
+                byte[] offeredKey;
+                try { offeredKey = Convert.FromBase64String((string)contents["secret"]); }
+                catch { return; }
+                if (offeredKey.Length != 32) return;
 
                 // If this device is already approved, immediately respond.
                 if (Persistence.IsDeviceApproved(contents["identity"]))
                 {
+                    key = offeredKey;
+                    registered = true;
+                    deviceChanged(peerId, (string)contents["device"] + " · " + (string)contents["browser"], true);
                     this.SendRaw("[" + (long) MobileOpcode.SecretResponse + ",true]");
                 }
                 else
@@ -76,6 +95,9 @@ namespace Conduit
                             if (result)
                             {
                                 Persistence.ApproveDevice(contents["identity"]);
+                                key = offeredKey;
+                                registered = true;
+                                deviceChanged(peerId, (string)contents["device"] + " · " + (string)contents["browser"], true);
                             }
 
                             // Send the result of the prompt to the device.
@@ -119,6 +141,11 @@ namespace Conduit
                 var path = (string) msg[2];
                 var method = (string) msg[3];
                 var body = (string) msg[4];
+
+                if (id < 0 || path == null || path.Length > 1024 || !path.StartsWith("/") || path.StartsWith("//")
+                    || path.Contains("..") || path.Contains("\\") || path.Contains("\r") || path.Contains("\n")
+                    || body != null && body.Length > 65536
+                    || !(method == "GET" || method == "POST" || method == "PUT" || method == "DELETE")) return;
 
                 var result = await league.Request(method, path, body);
                 var contents = await result.Content.ReadAsStringAsync();

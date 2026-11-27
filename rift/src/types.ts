@@ -35,5 +35,8 @@ export const enum RiftOpcode {
     REPLY = 7,
 
     // Mobile receives a message from the connected Conduit instance.
-    RECEIVE = 8
+    RECEIVE = 8,
+
+    // Conduit requests a connected mobile peer to be disconnected.
+    DISCONNECT = 9
 }

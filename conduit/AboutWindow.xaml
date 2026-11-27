@@ -5,25 +5,28 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Conduit"
         mc:Ignorable="d"
-        Title="Mimic Conduit - About" Height="535" Width="500" ResizeMode="NoResize" Closing="Window_Closing">
+        Title="Mimic Conduit - About" Height="750" Width="500" ResizeMode="NoResize" Closing="Window_Closing">
     <Grid>
-        <Image x:Name="Logo" HorizontalAlignment="Left" Height="80" Margin="15,315,0,0" VerticalAlignment="Top" Width="80" />
-        <Label x:Name="AboutTitle" Content="Mimic Conduit v2.0.0" HorizontalAlignment="Left" Margin="100,315,0,0" VerticalAlignment="Top" FontSize="24" FontWeight="Bold" FontFamily="Arial"/>
-        <Label Content="Made with ♥ by molenzwiebel and contributors." HorizontalAlignment="Left" Margin="100,366,0,0" VerticalAlignment="Top" FontSize="14"/>
+        <Image x:Name="Logo" HorizontalAlignment="Left" Height="80" Margin="15,520,0,0" VerticalAlignment="Top" Width="80" />
+        <Label x:Name="AboutTitle" Content="Mimic Conduit v2.0.0" HorizontalAlignment="Left" Margin="100,520,0,0" VerticalAlignment="Top" FontSize="24" FontWeight="Bold" FontFamily="Arial"/>
+        <Label Content="Made with ♥ by molenzwiebel and contributors." HorizontalAlignment="Left" Margin="100,570,0,0" VerticalAlignment="Top" FontSize="14"/>
         <Label Content="CONNECTION DETAILS" HorizontalAlignment="Left" Margin="10,10,0,0" VerticalAlignment="Top" FontSize="16"/>
-        <Label Content="ABOUT" HorizontalAlignment="Left" Margin="10,275,0,0" VerticalAlignment="Top" FontSize="16"/>
+        <Label Content="CONNECTED DEVICES" HorizontalAlignment="Left" Margin="10,275,0,0" VerticalAlignment="Top" FontSize="16"/>
+        <StackPanel x:Name="ConnectedDevicesPanel" Margin="15,310,15,0" VerticalAlignment="Top" Height="155"/>
+        <Label Content="ABOUT" HorizontalAlignment="Left" Margin="10,480,0,0" VerticalAlignment="Top" FontSize="16"/>
         <Button Content="Source Code" Click="OpenGithub" HorizontalAlignment="Left" Margin="15,0,0,15" VerticalAlignment="Bottom" Width="97" FontSize="14"/>
         <Button Content="Discord Server" Click="OpenDiscord" HorizontalAlignment="Left" Margin="117,0,0,15" Width="105" FontSize="14" Height="23" VerticalAlignment="Bottom"/>
         <Button Content="Uninstall Conduit" Click="Uninstall" Margin="0,0,15,15" FontSize="14" HorizontalAlignment="Right" Width="123" Height="23" VerticalAlignment="Bottom"/>
-        <Rectangle Fill="#FFF4F4F5" HorizontalAlignment="Left" Height="1" Margin="0,275,-6,0" Stroke="Black" VerticalAlignment="Top" Width="500"/>
+        <Rectangle Fill="#FFF4F4F5" HorizontalAlignment="Left" Height="1" Margin="0,480,-6,0" Stroke="Black" VerticalAlignment="Top" Width="500"/>
         <Image x:Name="ConnectionQR" HorizontalAlignment="Left" Margin="15,46,0,206" Width="120" Height="120" Visibility="Hidden" />
         <TextBlock x:Name="ConnectionSteps" Margin="148,46,10,0" TextWrapping="Wrap" VerticalAlignment="Top" Height="56" FontSize="13" Visibility="Hidden">
-            <Run Text="Scan to open Mimic Local. If asked, enter the access code shown in the PC tray and approve the device on the PC."/>
+            <Run Text="Scan to open Mimic Local, or use the address, access code and temporary token below. Approve new devices on this PC."/>
         </TextBlock>
         <Label x:Name="CodeLabel" Content="562414" HorizontalAlignment="Left" Margin="148,107,0,0" VerticalAlignment="Top" Width="336" FontFamily="Courier New" FontSize="50" HorizontalContentAlignment="Center" Height="64" VerticalContentAlignment="Center" Visibility="Hidden"/>
-        <TextBlock x:Name="ServerStatusLabel" Margin="148,174,10,0" TextWrapping="Wrap" VerticalAlignment="Top" FontSize="13"/>
-        <TextBlock x:Name="ServerAddressLabel" Margin="148,191,10,0" Height="58" TextWrapping="Wrap" VerticalAlignment="Top" FontSize="10"/>
-        <TextBlock x:Name="LeagueStatusLabel" Margin="148,252,10,0" TextWrapping="Wrap" VerticalAlignment="Top" FontSize="12"/>
+        <TextBlock x:Name="PairingTokenLabel" Margin="148,160,10,0" Height="28" TextWrapping="Wrap" VerticalAlignment="Top" FontSize="9"/>
+        <TextBlock x:Name="ServerStatusLabel" Margin="148,191,10,0" TextWrapping="Wrap" VerticalAlignment="Top" FontSize="13"/>
+        <TextBlock x:Name="ServerAddressLabel" Margin="148,208,10,0" Height="47" TextWrapping="Wrap" VerticalAlignment="Top" FontSize="10"/>
+        <TextBlock x:Name="LeagueStatusLabel" Margin="148,257,10,0" TextWrapping="Wrap" VerticalAlignment="Top" FontSize="12"/>
         <TextBlock x:Name="NoCodeText" Margin="15,46,15,0" TextWrapping="Wrap" VerticalAlignment="Top" RenderTransformOrigin="-0.122,0.378" FontSize="14"><Run Text="Mimic Local starts its web server automatically. Start League to create a pairing code, then scan the LAN QR code from a device on the same network."/></TextBlock>
         <CheckBox x:Name="StartOnStartupCheckbox" Content="Launch Mimic when your computer starts" HorizontalAlignment="Left" Margin="15,0,0,45" Height="15" VerticalAlignment="Bottom" FontSize="13" Click="HandleStartupChange" />
     </Grid>

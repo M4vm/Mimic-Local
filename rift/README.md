@@ -1,6 +1,6 @@
 # Mimic Local Service
 
-This service runs on the League PC. It serves the built phone interface, stores local Conduit pairing state in SQLite, and relays WebSocket messages between the phone and Conduit. Device identity is encrypted to Conduit's public key and desktop approval is retained. LAN session traffic is not TLS-encrypted; keep this service on a trusted private network. It does not use Mimic accounts, JWT registration, remote session services, or a hosted Mimic backend.
+This service runs on the League PC. It serves the built phone interface, stores local Conduit pairing state in SQLite, and relays WebSocket messages between the phone and Conduit. Phone WebSocket upgrades require a random pairing token that expires after ten minutes. Device identity and a random AES-256 session key are encrypted to Conduit's public key; subsequent phone messages are encrypted end to end. The WebSocket Origin must match the serving host, and remote peers are limited to private, loopback, or link-local addresses. The local page is served over HTTP, so its HTML is not TLS protected. This service does not use Mimic accounts, JWT registration, remote session services, or a hosted Mimic backend.
 
 Rift is built using [Node.js](https://nodejs.org) and [TypeScript](https://www.typescriptlang.org). The database is powered by SQLite.
 

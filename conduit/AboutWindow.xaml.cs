@@ -19,6 +19,10 @@ namespace Conduit
     {
         private readonly DispatcherTimer refreshTimer;
         private string renderedQr;
+        private string pairingCode;
+        private string pairingToken;
+        private DateTime pairingTokenExpires;
+        private bool pairingRequestPending;
 
         public AboutWindow()
         {
@@ -34,25 +38,61 @@ namespace Conduit
             RefreshServerDetails();
             Persistence.OnHubCodeChanged += RenderCode;
             ((App)Application.Current).LocalServer.OnStatusChanged += RefreshServerDetails;
+            ((App)Application.Current).OnConnectedDevicesChanged += RenderConnectedDevices;
+            RenderConnectedDevices();
+        }
+
+        private void RenderConnectedDevices()
+        {
+            if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(new Action(RenderConnectedDevices)); return; }
+            ConnectedDevicesPanel.Children.Clear();
+            var app = (App)Application.Current;
+            var devices = app.ConnectedDevices;
+            if (devices.Count == 0)
+            {
+                ConnectedDevicesPanel.Children.Add(new System.Windows.Controls.TextBlock { Text = "No phones are connected.", Margin = new Thickness(4) });
+                return;
+            }
+            foreach (var device in devices)
+            {
+                var row = new System.Windows.Controls.DockPanel { Margin = new Thickness(2) };
+                var disconnect = new System.Windows.Controls.Button { Content = "Disconnect", Tag = device.Key, Width = 90, Margin = new Thickness(4, 0, 0, 0) };
+                disconnect.Click += (sender, args) => app.DisconnectDevice((string)((System.Windows.Controls.Button)sender).Tag);
+                System.Windows.Controls.DockPanel.SetDock(disconnect, System.Windows.Controls.Dock.Right);
+                row.Children.Add(disconnect);
+                row.Children.Add(new System.Windows.Controls.TextBlock { Text = device.Value, VerticalAlignment = VerticalAlignment.Center, TextTrimming = System.Windows.TextTrimming.CharacterEllipsis });
+                ConnectedDevicesPanel.Children.Add(row);
+            }
         }
 
         /**
          * Renders the current local pairing code and LAN QR address.
          */
-        private void RenderCode()
+        private async void RenderCode()
         {
+            var code = Persistence.GetHubCode();
+            var localServer = ((App)Application.Current).LocalServer;
+            if (String.IsNullOrEmpty(code) || localServer.Status != "Running") return;
+            if (pairingCode != code || pairingToken == null || pairingTokenExpires < DateTime.UtcNow.AddMinutes(2))
+            {
+                if (pairingRequestPending) return;
+                pairingRequestPending = true;
+                try
+                {
+                    pairingToken = await localServer.GetPairingTokenAsync(code);
+                    pairingCode = code;
+                    pairingTokenExpires = DateTime.UtcNow.AddMinutes(10);
+                    renderedQr = null;
+                }
+                catch { return; }
+                finally { pairingRequestPending = false; }
+            }
             Dispatcher.Invoke(() =>
             {
-                var code = Persistence.GetHubCode();
-                var localServer = ((App)Application.Current).LocalServer;
                 var address = localServer.GetLanAddresses().FirstOrDefault();
-                if (String.IsNullOrEmpty(address) || localServer.Status != "Running")
-                {
-                    ConnectionQR.Visibility = Visibility.Hidden;
-                    return;
-                }
-                var qrValue = "http://" + address + ":" + localServer.Port + "/"
-                    + (String.IsNullOrEmpty(code) ? "" : "?code=" + Uri.EscapeDataString(code));
+                if (String.IsNullOrEmpty(address)) { ConnectionQR.Visibility = Visibility.Hidden; return; }
+                var qrValue = "http://" + address + ":" + localServer.Port + "/?code="
+                    + Uri.EscapeDataString(code) + "&pair=" + Uri.EscapeDataString(pairingToken);
                 if (qrValue == renderedQr && ConnectionQR.Visibility == Visibility.Visible) return;
                 QRCodeGenerator qrGenerator = new QRCodeGenerator();
                 QRCodeData qrCodeData = qrGenerator.CreateQrCode(qrValue, QRCodeGenerator.ECCLevel.Q);
@@ -66,6 +106,7 @@ namespace Conduit
                 CodeLabel.Visibility = String.IsNullOrEmpty(code) ? Visibility.Hidden : Visibility.Visible;
 
                 ConnectionSteps.Visibility = Visibility.Visible;
+                PairingTokenLabel.Text = "Temporary pairing token (10 min): " + pairingToken;
                 NoCodeText.Visibility = Visibility.Hidden;
             });
         }
@@ -155,6 +196,7 @@ namespace Conduit
             refreshTimer.Stop();
             Persistence.OnHubCodeChanged -= RenderCode;
             ((App)Application.Current).LocalServer.OnStatusChanged -= RefreshServerDetails;
+            ((App)Application.Current).OnConnectedDevicesChanged -= RenderConnectedDevices;
         }
 
         private void HandleStartupChange(object sender, EventArgs e)

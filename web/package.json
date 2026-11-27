@@ -10,6 +10,8 @@
     },
     "dependencies": {
         "node-rsa": "^1.0.5",
+    "browserify-cipher": "^1.0.1",
+    "buffer": "^4.3.0",
         "register-service-worker": "^1.5.2",
         "vue": "^2.6.6",
         "vue-class-component": "^6.0.0",

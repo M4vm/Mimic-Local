@@ -1,5 +1,7 @@
 import { getDeviceDescription, getDeviceID } from "@/util/device";
 import { default as NodeRSAType } from "node-rsa";
+import { Buffer } from "buffer";
+import { createCipheriv, createDecipheriv } from "browserify-cipher";
 
 /**
  * WebSocket wrapper that handles messaging with Conduit through the local service.
@@ -18,9 +20,11 @@ export default class RiftSocket {
 
     private connected = false;
 
-    constructor(private code: string) {
+    private secret: Uint8Array;
+
+    constructor(private code: string, private pairingToken: string) {
         const wsProtocol = location.protocol === "https:" ? "wss:" : "ws:";
-        this.socket = new WebSocket(wsProtocol + "//" + location.host + "/mobile?code=" + encodeURIComponent(code));
+        this.socket = new WebSocket(wsProtocol + "//" + location.host + "/mobile?code=" + encodeURIComponent(code) + "&pair=" + encodeURIComponent(pairingToken));
         this.socket.onopen = this.handleOpen;
         this.socket.onmessage = this.handleMessage;
         this.socket.onclose = this.handleClose;
@@ -30,7 +34,7 @@ export default class RiftSocket {
      * Sends a LCU operation through the local service.
      */
     public async send(contents: string) {
-        this.socket.send(JSON.stringify([RiftOpcode.SEND, JSON.parse(contents)]));
+        this.socket.send(JSON.stringify([RiftOpcode.SEND, this.encrypt(contents)]));
     }
 
     /**
@@ -90,8 +94,10 @@ export default class RiftSocket {
 
         // Include the device identity and display details for desktop approval.
         const { device, browser } = getDeviceDescription();
+        this.secret = new Uint8Array(32);
+        window.crypto.getRandomValues(this.secret);
         const identify = JSON.stringify({
-            identity: getDeviceID(),
+            identity: getDeviceID(), secret: bufferToBase64(this.secret),
             device, browser
         });
 
@@ -125,13 +131,27 @@ export default class RiftSocket {
         }
 
         if (this.connected && this.onmessage !== null) {
-            this.onmessage(<any>{ data: JSON.stringify(parts) });
+            try { this.onmessage(<any>{ data: this.decrypt(parts) }); } catch (_) { this.socket.close(); }
         }
+    }
+
+    private encrypt(value: string): string {
+        const iv = new Uint8Array(16); window.crypto.getRandomValues(iv);
+        const cipher: any = createCipheriv("aes-256-cbc", Buffer.from(this.secret), Buffer.from(iv));
+        const encrypted = Buffer.concat([cipher.update(Buffer.from(value, "utf8")), cipher.final()]);
+        return Buffer.from(iv).toString("base64") + ":" + encrypted.toString("base64");
+    }
+
+    private decrypt(value: string): string {
+        if (typeof value !== "string") throw new Error("Encrypted message expected");
+        const parts = value.split(":"); if (parts.length !== 2) throw new Error("Invalid ciphertext");
+        const decipher: any = createDecipheriv("aes-256-cbc", Buffer.from(this.secret), Buffer.from(parts[0], "base64"));
+        return Buffer.concat([decipher.update(Buffer.from(parts[1], "base64")), decipher.final()]).toString("utf8");
     }
 }
 
 // Helper to convert the specified arraybuffer to a base64 string.
-function bufferToBase64(buf: ArrayBuffer) {
+function bufferToBase64(buf: ArrayBuffer | Uint8Array) {
     return btoa(String.fromCharCode(...Array.from(new Uint8Array(buf))));
 }
 

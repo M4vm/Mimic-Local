@@ -7,6 +7,10 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Security.Cryptography;
+using System.Net.Http;
+using System.Text;
+using System.Threading.Tasks;
 
 namespace Conduit
 {
@@ -17,6 +21,7 @@ namespace Conduit
         private readonly Timer restartTimer;
         private Process process;
         private bool stopping;
+        public string ControlToken { get; private set; }
 
         public event Action OnStatusChanged;
         public string Status { get; private set; } = "Starting";
@@ -69,6 +74,10 @@ namespace Conduit
                     CreateNoWindow = true
                 };
                 startInfo.EnvironmentVariables["PORT"] = Environment.GetEnvironmentVariable("MIMIC_PORT") ?? Program.DEFAULT_PORT.ToString();
+                var tokenBytes = new byte[32];
+                using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(tokenBytes);
+                ControlToken = BitConverter.ToString(tokenBytes).Replace("-", "").ToLowerInvariant();
+                startInfo.EnvironmentVariables["MIMIC_CONTROL_TOKEN"] = ControlToken;
 
                 var child = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
                 child.OutputDataReceived += HandleOutput;
@@ -86,6 +95,20 @@ namespace Conduit
                 Error = ex.Message;
                 NotifyChanged();
                 restartTimer.Change(5000, Timeout.Infinite);
+            }
+        }
+
+        public async Task<string> GetPairingTokenAsync(string code)
+        {
+            using (var client = new HttpClient())
+            {
+                var request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:" + Port + "/api/pairing-token");
+                request.Headers.Add("X-Mimic-Control-Token", ControlToken);
+                request.Content = new StringContent("{\"code\":\"" + code + "\"}", Encoding.UTF8, "application/json");
+                var response = await client.SendAsync(request);
+                response.EnsureSuccessStatusCode();
+                dynamic data = SimpleJson.DeserializeObject(await response.Content.ReadAsStringAsync());
+                return data["token"];
             }
         }
 

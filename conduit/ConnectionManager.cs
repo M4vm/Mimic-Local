@@ -23,6 +23,7 @@ namespace Conduit
         private CancellationTokenSource reconnectCancellationTokenSource;
 
         public event Action<string> OnLeagueStatusChanged;
+        public event Action<string, string, bool> OnDeviceChanged;
         public string LeagueStatus => league.Status;
 
         public ConnectionManager(App app)
@@ -73,7 +74,10 @@ namespace Conduit
                 {
                     DebugLogger.Global.WriteMessage("Requesting a local pairing code...");
                     var payload = "{\"pubkey\":\"" + CryptoHelpers.ExportPublicKey() + "\"}";
-                    var responseBlob = await httpClient.PostAsync(Program.HUB + "/register", new System.Net.Http.StringContent(payload, System.Text.Encoding.UTF8, "application/json"));
+                    var request = new HttpRequestMessage(HttpMethod.Post, Program.HUB + "/register");
+                    request.Headers.Add("X-Mimic-Control-Token", app.LocalServer.ControlToken);
+                    request.Content = new System.Net.Http.StringContent(payload, System.Text.Encoding.UTF8, "application/json");
+                    var responseBlob = await httpClient.SendAsync(request);
                     var response = SimpleJson.DeserializeObject<dynamic>(await responseBlob.Content.ReadAsStringAsync());
                     if (!response["ok"]) throw new Exception("Could not receive a local pairing code");
 
@@ -86,6 +90,7 @@ namespace Conduit
                 // Connect only to the local service. Failure queues a local retry.
                 hubConnectionHandler = new HubConnectionHandler(league);
                 hubConnectionHandler.OnClose += CloseAndReconnect;
+                hubConnectionHandler.OnDeviceChanged += (peer, name, connected) => OnDeviceChanged?.Invoke(peer, name, connected);
 
                 // We assume to be connected.
                 if (isNewLaunch)
@@ -169,5 +174,7 @@ namespace Conduit
             league.Stop();
             OnLeagueStatusChanged = null;
         }
+
+        public void DisconnectDevice(string peer) => hubConnectionHandler?.DisconnectPeer(peer);
     }
 }

@@ -31,3 +31,12 @@ declare module "node-rsa" {
 
     export default NodeRSA;
 }
+
+declare module "browserify-cipher" {
+    export function createCipheriv(name: string, key: any, iv: any): any;
+    export function createDecipheriv(name: string, key: any, iv: any): any;
+}
+
+declare module "buffer" {
+    export const Buffer: any;
+}
