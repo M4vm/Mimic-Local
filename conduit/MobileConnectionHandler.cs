@@ -147,6 +147,25 @@ namespace Conduit
                     || body != null && body.Length > 65536
                     || !(method == "GET" || method == "POST" || method == "PUT" || method == "DELETE")) return;
 
+                if (method == "GET" && path.StartsWith("/lol-game-data/assets/", StringComparison.Ordinal)
+                    && (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+                        || path.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)))
+                {
+                    try
+                    {
+                        var bytes = await league.GetAsset(path);
+                        var mime = path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png"
+                            : path.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) ? "image/webp" : "image/jpeg";
+                        var dataUrl = "data:" + mime + ";base64," + Convert.ToBase64String(bytes);
+                        Send("[" + (long)MobileOpcode.Response + "," + id + ",200," + SimpleJson.SerializeObject(dataUrl) + "]");
+                    }
+                    catch
+                    {
+                        Send("[" + (long)MobileOpcode.Response + "," + id + ",404,null]");
+                    }
+                    return;
+                }
+
                 var result = await league.Request(method, path, body);
                 var contents = await result.Content.ReadAsStringAsync();
                 if (contents.IsNullOrEmpty()) contents = "null";

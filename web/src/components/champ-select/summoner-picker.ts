@@ -65,6 +65,6 @@ export default class SummonerPicker extends Vue {
     getSummonerSpellImage(id: number): string {
         if (!this.$parent.summonerSpellDetails[id]) return "";
 
-        return OFFLINE_ICON;
+        return this.$parent.getAssetImage(this.$parent.summonerSpellDetails[id].iconPath || "") || OFFLINE_ICON;
     }
 }

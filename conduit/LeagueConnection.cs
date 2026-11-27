@@ -7,6 +7,9 @@ using System.Security.Authentication;
 using System.Text;
 using System.Threading.Tasks;
 using System.Threading;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Security.Cryptography;
 using WebSocketSharp;
 
 namespace Conduit
@@ -27,6 +30,7 @@ namespace Conduit
         private int monitorRunning;
         private Timer monitorTimer;
         private string status = "Searching for League of Legends...";
+        private static readonly ConcurrentDictionary<string, byte[]> AssetCache = new ConcurrentDictionary<string, byte[]>();
 
         public event Action OnConnected;
         public event Action OnDisconnected;
@@ -249,8 +253,50 @@ namespace Conduit
         {
             if (!connected) throw new InvalidOperationException("Not connected to LCU");
 
+            if (url == null || !url.StartsWith("/lol-game-data/assets/", StringComparison.Ordinal)
+                || url.Contains("..") || url.Contains("\\") || url.Contains("?") || url.Contains("#")
+                || !(url.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || url.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+                    || url.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) || url.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)))
+                throw new ArgumentException("Unsupported local League asset path", "url");
+
+            byte[] cached;
+            if (AssetCache.TryGetValue(url, out cached)) return cached;
+
+            var cacheDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Mimic", "AssetCache");
+            var cacheFile = Path.Combine(cacheDirectory, CacheKey(url) + Path.GetExtension(url).ToLowerInvariant());
+            try
+            {
+                if (File.Exists(cacheFile))
+                {
+                    cached = File.ReadAllBytes(cacheFile);
+                    if (cached.Length > 0 && cached.Length <= 5 * 1024 * 1024)
+                    {
+                        AssetCache[url] = cached;
+                        return cached;
+                    }
+                }
+            }
+            catch { /* A bad cache entry should not prevent fetching from the local client. */ }
+
             var res = await HTTP_CLIENT.GetAsync("https://127.0.0.1:" + processInfo.Item3 + url);
-            return await res.Content.ReadAsByteArrayAsync();
+            if (!res.IsSuccessStatusCode) throw new HttpRequestException("League asset request failed: " + (int)res.StatusCode);
+            cached = await res.Content.ReadAsByteArrayAsync();
+            if (cached.Length == 0 || cached.Length > 5 * 1024 * 1024) throw new InvalidDataException("League asset size is invalid");
+
+            AssetCache[url] = cached;
+            try
+            {
+                Directory.CreateDirectory(cacheDirectory);
+                File.WriteAllBytes(cacheFile, cached);
+            }
+            catch { /* Disk caching is best effort; the in-memory cache remains available. */ }
+            return cached;
+        }
+
+        private static string CacheKey(string value)
+        {
+            using (var sha = SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(value))).Replace("-", "").ToLowerInvariant();
         }
 
         /**

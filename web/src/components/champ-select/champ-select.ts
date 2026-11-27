@@ -135,8 +135,10 @@ export default class ChampSelect extends Vue {
     pickingSkin = false;
 
     // These two are used to map summoner/champion id -> data.
-    championDetails: { [id: number]: { id: string, key: string, name: string } } = {};
-    summonerSpellDetails: { [id: number]: { id: string, key: string, name: string } } = {};
+    championDetails: { [id: number]: { id: string, key: string, name: string, squarePortraitPath?: string, iconPath?: string } } = {};
+    summonerSpellDetails: { [id: number]: { id: string, key: string, name: string, iconPath?: string } } = {};
+    assetImages: { [path: string]: string } = {};
+    private assetImageRequests: { [path: string]: boolean } = {};
 
     // Information for the summoner spell overlay.
     pickingSummonerSpell = false;
@@ -155,14 +157,14 @@ export default class ChampSelect extends Vue {
         this.loadStatic("champion.json").then(map => {
             // map to { id: data }
             const details: any = {};
-            Object.keys(map.data).forEach(x => details[+map.data[x].key] = map.data[x]);
+            Object.keys(map.data || {}).forEach(x => Vue.set(details, +map.data[x].key, map.data[x]));
             this.championDetails = details;
         });
 
         this.loadStatic("summoner.json").then(map => {
             // map to { id: data }
             const details: any = {};
-            Object.keys(map.data).forEach(x => details[+map.data[x].key] = map.data[x]);
+            Object.keys(map.data || {}).forEach(x => Vue.set(details, +map.data[x].key, map.data[x]));
             this.summonerSpellDetails = details;
         });
 
@@ -357,10 +359,26 @@ export default class ChampSelect extends Vue {
                 data[entry.alias || String(entry.id)] = {
                     id: entry.alias || String(entry.id),
                     key: String(id),
-                    name: entry.name
+                    name: entry.name,
+                    iconPath: entry.iconPath || entry.squarePortraitPath,
+                    squarePortraitPath: entry.squarePortraitPath
                 };
             }
         });
         return { data };
+    }
+
+    /** Load a League image through the PC backend; LCU credentials stay server-side. */
+    public getAssetImage(path: string): string {
+        if (!path || !/^\/lol-game-data\/assets\/[a-zA-Z0-9_./-]+\.(png|jpe?g|webp)$/i.test(path) || path.indexOf("..") !== -1) return "";
+        if (!this.assetImages[path] && !this.assetImageRequests[path]) {
+            Vue.set(this.assetImageRequests, path, true);
+            this.$root.request(path).then(result => {
+                if (result.status === 200 && typeof result.content === "string" && result.content.indexOf("data:image/") === 0) {
+                    Vue.set(this.assetImages, path, result.content);
+                }
+            }).catch(() => undefined).then(() => Vue.delete(this.assetImageRequests, path));
+        }
+        return this.assetImages[path] || "";
     }
 }

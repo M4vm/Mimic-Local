@@ -83,10 +83,14 @@ export default class ChampionPicker extends Vue {
 
         const allActions = (<ChampSelectAction[]>[]).concat(...this.state.actions);
         const bannedChamps = allActions.filter(x => x.type === "ban" && x.completed).map(x => x.championId);
-        const selectable = (isCurrentlyBanning ? this.bannableChampions : this.pickableChampions).filter(x => bannedChamps.indexOf(x) === -1);
+        const clientSelectable = isCurrentlyBanning ? this.bannableChampions : this.pickableChampions;
+        // Some LCU builds omit these helper endpoints. Keep search usable from the
+        // local champion catalog and let the LCU validate the eventual action.
+        const selectable = (clientSelectable.length ? clientSelectable : Object.keys(this.$parent.championDetails).map(Number))
+            .filter(x => bannedChamps.indexOf(x) === -1);
 
         return selectable
-            .filter(x => this.$parent.championDetails[x] && this.$parent.championDetails[x].name.toLowerCase().includes(this.searchTerm.toLowerCase()))
+            .filter(x => this.$parent.championDetails[x] && this.$parent.championDetails[x].name.toLocaleLowerCase().includes(this.searchTerm.trim().toLocaleLowerCase()))
             .sort((a, b) => this.$parent.championDetails[a].name.localeCompare(this.$parent.championDetails[b].name));
     }
 
@@ -186,7 +190,7 @@ export default class ChampionPicker extends Vue {
     getChampionImage(id: number) {
         if (!this.$parent.championDetails[id]) return "";
 
-        return OFFLINE_ICON;
+        return this.$parent.getAssetImage(this.$parent.championDetails[id].squarePortraitPath || this.$parent.championDetails[id].iconPath || "") || OFFLINE_ICON;
     }
 
     /**
