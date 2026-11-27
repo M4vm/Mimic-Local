@@ -64,7 +64,7 @@ namespace Conduit
 
                 if (info == null)
                 {
-                    this.SendRaw("[" + MobileOpcode.SecretResponse + ",false]");
+                    this.SendRaw("[" + (long) MobileOpcode.SecretResponse + ",false]");
                     return;
                 }
 

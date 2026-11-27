@@ -43,8 +43,26 @@ namespace Conduit
                     Close();
                 }
             };
+        }
 
+        /**
+         * Opens the connection to the local service. Must be called after subscribing to OnClose,
+         * otherwise a failed connection attempt is never reported and no reconnect is scheduled.
+         * Returns whether the socket is open.
+         */
+        public bool Connect()
+        {
+            if (hasClosed) return false;
             socket.Connect();
+            if (socket != null && socket.ReadyState == WebSocketState.Open) return true;
+
+            // websocket-sharp does not always raise OnClose for a failed handshake.
+            if (!hasClosed)
+            {
+                OnClose?.Invoke();
+                Close();
+            }
+            return false;
         }
 
         /**

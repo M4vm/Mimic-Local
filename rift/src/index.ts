@@ -155,4 +155,10 @@ function listenOnAvailablePort(server: http.Server, port: number): Promise<numbe
     process.on("SIGINT", shutdown);
     process.on("SIGTERM", shutdown);
     process.stdin.on("data", shutdown);
+    // When launched by Conduit, stdin is a pipe owned by Conduit. If Conduit exits or is killed
+    // (e.g. stopping the debugger), the pipe closes; exit too instead of lingering on the port.
+    if (process.env.MIMIC_CONTROL_TOKEN) {
+        process.stdin.on("end", shutdown);
+        process.stdin.on("close", shutdown);
+    }
 })();

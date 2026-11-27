@@ -89,9 +89,14 @@ namespace Conduit
                 if (stopping || !league.IsConnected) return;
 
                 // Connect only to the local service. Failure queues a local retry.
-                hubConnectionHandler = new HubConnectionHandler(league);
-                hubConnectionHandler.OnClose += CloseAndReconnect;
-                hubConnectionHandler.OnDeviceChanged += (peer, name, connected) => OnDeviceChanged?.Invoke(peer, name, connected);
+                var handler = new HubConnectionHandler(league);
+                hubConnectionHandler = handler;
+                handler.OnClose += CloseAndReconnect;
+                handler.OnDeviceChanged += (peer, name, connected) => OnDeviceChanged?.Invoke(peer, name, connected);
+
+                // A failed connect raises OnClose, which already queued a reconnect.
+                if (!handler.Connect()) return;
+                DebugLogger.Global.WriteMessage("Connected to local Mimic service.");
 
                 // We assume to be connected.
                 if (isNewLaunch)
@@ -155,8 +160,11 @@ namespace Conduit
                     await Task.Delay(5000, reconnectCancellationTokenSource.Token);
                 } else
                 {
-                    DebugLogger.Global.WriteWarning("Could not connect to local Mimic, retrying immediately...");
+                    // Short delay instead of a synchronous retry: this runs inside the failed socket's
+                    // close callback, and the local service may still be starting.
+                    DebugLogger.Global.WriteWarning("Could not connect to local Mimic, retrying in 1 second...");
                     hasTriedImmediateReconnect = true;
+                    await Task.Delay(1000, reconnectCancellationTokenSource.Token);
                 }
 
                 Connect();

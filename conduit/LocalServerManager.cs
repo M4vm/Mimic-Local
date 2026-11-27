@@ -63,6 +63,11 @@ namespace Conduit
                 if (!File.Exists(nodeScript) || !File.Exists(webIndex))
                     throw new FileNotFoundException("Build the local service and web interface before starting Mimic.");
 
+                // Conduit is single-instance, so any service already running from this install
+                // was orphaned by an earlier Conduit. It holds the port and a control token we
+                // don't know, which breaks pairing, so stop it before starting our own.
+                StopStaleServices(nodeScript);
+
                 var startInfo = new ProcessStartInfo
                 {
                     FileName = Environment.GetEnvironmentVariable("MIMIC_NODE") ?? "node",
@@ -154,6 +159,41 @@ namespace Conduit
         private void NotifyChanged()
         {
             OnStatusChanged?.Invoke();
+        }
+
+        private static void StopStaleServices(string nodeScript)
+        {
+            try
+            {
+                var scriptPath = Path.GetFullPath(nodeScript);
+                using (var searcher = new System.Management.ManagementObjectSearcher(
+                    "SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name = 'node.exe'"))
+                using (var results = searcher.Get())
+                {
+                    foreach (var entry in results.OfType<System.Management.ManagementObject>())
+                    {
+                        var commandLine = entry["CommandLine"] as string;
+                        if (commandLine == null || commandLine.IndexOf(scriptPath, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        try
+                        {
+                            using (var stale = Process.GetProcessById(Convert.ToInt32(entry["ProcessId"])))
+                            {
+                                DebugLogger.Global.WriteWarning("Stopping orphaned local Mimic service (PID " + stale.Id + ").");
+                                stale.Kill();
+                                stale.WaitForExit(3000);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            DebugLogger.Global.WriteWarning("Could not stop orphaned local Mimic service: " + ex.Message);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Global.WriteWarning("Could not check for orphaned local Mimic services: " + ex.Message);
+            }
         }
 
         private static string FindServiceRoot()

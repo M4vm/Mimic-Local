@@ -114,7 +114,12 @@ namespace Conduit
                 try
                 {
                     if (!File.Exists(path)) continue;
-                    var fields = File.ReadAllText(path).Trim().Split(':');
+                    // League keeps the lockfile open for writing, so share access instead of File.ReadAllText.
+                    string contents;
+                    using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    using (var reader = new StreamReader(stream))
+                        contents = reader.ReadToEnd();
+                    var fields = contents.Trim().Split(':');
                     int port;
                     if (fields.Length >= 5
                         && Int32.TryParse(fields[2], out port)
