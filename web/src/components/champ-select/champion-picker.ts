@@ -26,6 +26,9 @@ export default class ChampionPicker extends Vue {
 
     searchTerm = "";
 
+    // Champion tapped but not yet confirmed by a session update, so the tap is visible immediately.
+    pendingChampion = 0;
+
     created() {
         // Observe the list of pickable and bannable champions. The list is sorted by name.
         this.$root.observe("/lol-champ-select/v1/pickable-champion-ids", result => {
@@ -133,13 +136,15 @@ export default class ChampionPicker extends Vue {
      */
     get canCompleteAction(): boolean {
         const act = this.$parent.getActions(this.state.localPlayer);
-        return !!(act && !act.completed && this.selectedChampion);
+        return !!(act && !act.completed && (this.pendingChampion || act.championId));
     }
 
     /**
      * @returns the id of the champion currently selected or hovered
      */
     get selectedChampion(): number {
+        if (this.pendingChampion) return this.pendingChampion;
+
         const act = this.$parent.getActions(this.state.localPlayer);
         if (act) return act.championId;
 
@@ -162,9 +167,18 @@ export default class ChampionPicker extends Vue {
      * Selects the specified champion for the current action.
      */
     selectChampion(championId: number) {
-        const act = this.$parent.getActions(this.state.localPlayer);
-        if (!act) return this.hoverChampion(championId);
-        this.$root.request("/lol-champ-select/v1/session/actions/" + act.id, "PATCH", JSON.stringify({ championId }));
+        // Use the action that is live right now; otherwise hover (declare intent on) our next pick.
+        const act = this.$parent.getActions(this.state.localPlayer) || this.firstUncompletedPickAction;
+        if (!act) {
+            this.$root.showNotification("You have no pick or ban to make right now.");
+            return;
+        }
+
+        this.pendingChampion = championId;
+        this.$root.request("/lol-champ-select/v1/session/actions/" + act.id, "PATCH", JSON.stringify({ championId })).then(result => {
+            if (this.pendingChampion === championId) this.pendingChampion = 0;
+            this.reportFailure(result, "Could not select that champion");
+        });
     }
 
     /**
@@ -173,21 +187,27 @@ export default class ChampionPicker extends Vue {
      * Does nothing if there is no action to pick for.
      */
     hoverChampion(championId: number) {
-        const firstUncompletedPick = this.firstUncompletedPickAction;
-        if (!firstUncompletedPick) return;
-        this.$root.request("/lol-champ-select/v1/session/actions/" + firstUncompletedPick.id, "PATCH", JSON.stringify({ championId }));
+        this.selectChampion(championId);
     }
 
     /**
      * Completes the current action and dismisses the picker.
      */
     completeAction() {
-        const act = this.$parent.getActions(this.state.localPlayer)!;
+        const act = this.$parent.getActions(this.state.localPlayer);
+        if (!act) return;
         this.$root.request("/lol-champ-select/v1/session/actions/" + act.id, "PATCH", JSON.stringify({
-        championId: act.championId,
-        completed: true
-    }));
+            championId: this.pendingChampion || act.championId,
+            completed: true
+        })).then(result => this.reportFailure(result, "Could not lock in"));
         this.$emit("close");
+    }
+
+    /** Shows the League client's error message when a champion select request is rejected. */
+    private reportFailure(result: { status: number, content: any }, prefix: string) {
+        if (result.status >= 200 && result.status < 300) return;
+        const reason = result.content && typeof result.content.message === "string" ? result.content.message : "error " + result.status;
+        this.$root.showNotification(prefix + ": " + reason);
     }
 
     /**

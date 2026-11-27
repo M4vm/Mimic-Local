@@ -36,6 +36,7 @@ export interface ChampSelectAction {
     actorCellId: number;
     championId: number;
     completed: boolean;
+    isInProgress?: boolean; // present in current LCU builds
     type: "ban" | "pick" | "ten_bans_reveal"; // might be more types, only these two are used in conventional queues
 }
 
@@ -139,7 +140,12 @@ export default class ChampSelect extends Vue {
     championDetails: { [id: number]: { id: string, key: string, name: string, squarePortraitPath?: string, iconPath?: string } } = {};
     summonerSpellDetails: { [id: number]: { id: string, key: string, name: string, iconPath?: string } } = {};
     assetImages: { [path: string]: string } = {};
-    private assetImageRequests: { [path: string]: boolean } = {};
+    // Non-reactive image loading state (assigned in created()). Images are base64 data URLs that
+    // the phone has to decrypt, so only a few load at a time; otherwise opening the champion picker
+    // queues ~170 large responses ahead of pick/hover replies and the UI appears unresponsive.
+    private assetImageRequests!: { [path: string]: boolean };
+    private assetQueue!: string[];
+    private assetActive!: number;
 
     // Information for the summoner spell overlay.
     pickingSummonerSpell = false;
@@ -153,6 +159,12 @@ export default class ChampSelect extends Vue {
 
     // Information for the reroll bench.
     showingBench = false;
+
+    created() {
+        this.assetImageRequests = {};
+        this.assetQueue = [];
+        this.assetActive = 0;
+    }
 
     mounted() {
         this.loadStatic("champion.json").then(map => {
@@ -281,8 +293,20 @@ export default class ChampSelect extends Vue {
      * @returns the action in the current turn for the specified member, or null if the member can't do anything
      */
     getActions(member: ChampSelectMember, future = false): ChampSelectAction | null {
+        if (!this.state) return null;
+
+        // Current LCU builds flag the live action(s) with isInProgress. Prefer that: with simultaneous
+        // bans (and blind pick), the "first unfinished turn" still contains our own completed action
+        // while others are choosing, and PATCHing a completed action is rejected by the client.
+        if (!future) {
+            const all = (<ChampSelectAction[]>[]).concat(...this.state.actions);
+            if (all.some(x => typeof x.isInProgress === "boolean")) {
+                return all.filter(x => x.actorCellId === member.cellId && x.isInProgress && !x.completed)[0] || null;
+            }
+        }
+
         const turn = future ? this.nextTurn : this.currentTurn;
-        return turn ? turn.filter(x => x.actorCellId === member.cellId)[0] || null : null;
+        return turn ? turn.filter(x => x.actorCellId === member.cellId && !x.completed)[0] || null : null;
     }
 
     /**
@@ -386,13 +410,27 @@ export default class ChampSelect extends Vue {
     public getAssetImage(path: string): string {
         if (!path || !/^\/lol-game-data\/assets\/[a-zA-Z0-9_./-]+\.(png|jpe?g|webp)$/i.test(path) || path.indexOf("..") !== -1) return "";
         if (!this.assetImages[path] && !this.assetImageRequests[path]) {
-            Vue.set(this.assetImageRequests, path, true);
+            this.assetImageRequests[path] = true;
+            this.assetQueue.push(path);
+            // Defer so this getter never starts requests while a component is rendering.
+            setTimeout(() => this.pumpAssetQueue(), 0);
+        }
+        return this.assetImages[path] || "";
+    }
+
+    private pumpAssetQueue() {
+        while (this.assetActive < 4 && this.assetQueue.length > 0) {
+            const path = this.assetQueue.shift()!;
+            this.assetActive++;
             this.$root.request(path).then(result => {
                 if (result.status === 200 && typeof result.content === "string" && result.content.indexOf("data:image/") === 0) {
                     Vue.set(this.assetImages, path, result.content);
                 }
-            }).catch(() => undefined).then(() => Vue.delete(this.assetImageRequests, path));
+            }).catch(() => undefined).then(() => {
+                delete this.assetImageRequests[path];
+                this.assetActive--;
+                this.pumpAssetQueue();
+            });
         }
-        return this.assetImages[path] || "";
     }
 }
