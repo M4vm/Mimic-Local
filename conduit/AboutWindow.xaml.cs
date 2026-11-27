@@ -171,8 +171,15 @@ namespace Conduit
 
         private void StartServer(object sender, RoutedEventArgs e)
         {
-            ((App)Application.Current).LocalServer.StartServer();
+            var localServer = ((App)Application.Current).LocalServer;
+            localServer.StartServer();
             RefreshServerDetails();
+
+            if (localServer.Status == "Stopped" && !String.IsNullOrWhiteSpace(localServer.Error))
+            {
+                MessageBox.Show(this, "The local service could not start:\n\n" + localServer.Error,
+                    "Mimic Local", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private void StopServer(object sender, RoutedEventArgs e)
