@@ -57,7 +57,7 @@ namespace Conduit
             // Unless we automatically launched at startup, display a bubble with info.
             if (!Persistence.LaunchesAtStartup())
             {
-                ShowNotification("Mimic will run in the background. Click this notification or the Mimic icon in the system tray for more information and how to connect from your phone.");
+                ShowNotification("Mimic runs locally. Start the local Mimic service, then click this notification or the tray icon for phone connection details.");
             }
         }
 
@@ -69,7 +69,7 @@ namespace Conduit
             var code = Persistence.GetHubCode();
             if (code == null)
             {
-                codeMenuItem.Text = "Start League to generate an access code!";
+                codeMenuItem.Text = "Start League and the local Mimic service to generate a code!";
             }
             else
             {

@@ -2,7 +2,7 @@ import { getDeviceDescription, getDeviceID } from "@/util/device";
 import { default as NodeRSAType } from "node-rsa";
 
 /**
- * WebSocket-esque class that handles messaging with Conduit through rift.
+ * WebSocket wrapper that handles messaging with Conduit through the local service.
  */
 export default class RiftSocket {
     private socket: WebSocket;
@@ -16,33 +16,21 @@ export default class RiftSocket {
     // State for UI
     public state = RiftSocketState.CONNECTING;
 
-    private key: CryptoKey | null = null;
-    private encrypted = false;
+    private connected = false;
 
     constructor(private code: string) {
-        this.socket = new WebSocket("wss://rift.mimic.lol/mobile?code=" + code);
+        const wsProtocol = location.protocol === "https:" ? "wss:" : "ws:";
+        this.socket = new WebSocket(wsProtocol + "//" + location.host + "/mobile?code=" + encodeURIComponent(code));
         this.socket.onopen = this.handleOpen;
         this.socket.onmessage = this.handleMessage;
         this.socket.onclose = this.handleClose;
     }
 
     /**
-     * Encrypts the specified contents and sends them to the other side.
+     * Sends a LCU operation through the local service.
      */
     public async send(contents: string) {
-        // Generate random IV.
-        const iv = new Uint8Array(16);
-        window.crypto.getRandomValues(iv);
-
-        // Encrypt using AES-CBC.
-        const encryptedBuffer = await (window.crypto.subtle || window.crypto.webkitSubtle).encrypt({
-            name: "AES-CBC",
-            iv
-        }, this.key!, stringToBuffer(contents));
-
-        this.socket.send(JSON.stringify([
-            RiftOpcode.SEND, bufferToBase64(iv.buffer) + ":" + bufferToBase64(encryptedBuffer)
-        ]));
+        this.socket.send(JSON.stringify([RiftOpcode.SEND, JSON.parse(contents)]));
     }
 
     /**
@@ -91,29 +79,18 @@ export default class RiftSocket {
     };
 
     /**
-     * Takes the identity of this device, encrypts it with the specified public key
-     * and sends it to the Conduit instance. Also chooses a random key.
+     * Encrypts this device's identity with Conduit's public key and sends it for approval.
      */
     private async sendIdentity(pubkey: string) {
-        // Generate a random shared key.
-        const secret = new Uint8Array(32);
-        window.crypto.getRandomValues(secret);
-
-        // Generate a WebCrypto key.
-        this.key = await (window.crypto.subtle || window.crypto.webkitSubtle).importKey("raw", secret.buffer, <any>{
-            name: "AES-CBC"
-        }, false, ["encrypt", "decrypt"]);
-
         // node-rsa is particularly big and we only need it here, so extract it into its own chunk
         // however, do prefetch it so that it'll be available as quickly as possible
         const NodeRSA: typeof NodeRSAType = <any>await import(/* webpackPrefetch: true */ /* webpackChunkName: "node-rsa" */ "node-rsa").then(x => x.default);
         const rsa = new NodeRSA();
         rsa.importKey(pubkey, "pkcs8-public-pem");
 
-        // Create our identification payload with the chosen secret and info on the device.
+        // Include the device identity and display details for desktop approval.
         const { device, browser } = getDeviceDescription();
         const identify = JSON.stringify({
-            secret: bufferToBase64(secret.buffer),
             identity: getDeviceID(),
             device, browser
         });
@@ -130,43 +107,25 @@ export default class RiftSocket {
      * to the normal message handler.
      */
     private async handleMobileMessage(parts: any) {
-        if (this.encrypted && this.key && typeof parts === "string") {
-            const [iv, encrypted] = parts.split(":");
-
-            // Decrypt incoming message.
-            const decrypted = await (window.crypto.subtle || window.crypto.webkitSubtle).decrypt({
-                name: "AES-CBC",
-                iv: stringToBuffer(atob(iv))
-            }, this.key!, stringToBuffer(atob(encrypted)));
-
-            // Convert to string and dispatch.
-            const decryptedString = new TextDecoder("utf-8").decode(new Uint8Array(decrypted));
-
-            if (this.onmessage !== null) {
-                this.onmessage(<any>{
-                    data: decryptedString
-                });
-            }
-
-            return;
-        }
-
         if (Array.isArray(parts) && parts[0] === MobileOpcode.SECRET_RESPONSE) {
             const succeeded = parts[1];
 
             if (!succeeded) {
                 this.state = RiftSocketState.FAILED_DESKTOP_DENY;
-                this.key = null;
-
                 // Notify the wrapper.
                 return;
             }
 
             // Handshake is done, we're "open" now.
-            this.encrypted = true;
+            this.connected = true;
             this.readyState = WebSocket.OPEN;
             this.state = RiftSocketState.CONNECTED;
             this.onopen();
+            return;
+        }
+
+        if (this.connected && this.onmessage !== null) {
+            this.onmessage(<any>{ data: JSON.stringify(parts) });
         }
     }
 }
@@ -197,7 +156,7 @@ export const enum RiftSocketState {
     // Performing a handshake with Conduit, user may need to accept the connection
     HANDSHAKING,
 
-    // Succesfully connected and exchanging encrypted messages
+    // Successfully connected to the local service
     CONNECTED,
 
     // The hub socket disconnected us.
@@ -205,10 +164,10 @@ export const enum RiftSocketState {
 }
 
 const enum RiftOpcode {
-    // Request Rift for pubkey.
+    // Request local Conduit public key.
     CONNECT = 4,
 
-    // Rift either sends public key or null.
+    // Local service sends public key or null.
     CONNECT_PUBKEY = 5,
 
     // Send a message to our connected peer.
@@ -219,10 +178,10 @@ const enum RiftOpcode {
 }
 
 export const enum MobileOpcode {
-    // Mobile -> Conduit, sends encrypted shared secret.
+    // Mobile -> Conduit, sends an encrypted device identity.
     SECRET = 1,
 
-    // Conduit <- Mobile, sends result of secret negotiation. If true, rest of communications is encrypted.
+    // Conduit <- Mobile, sends desktop approval result.
     SECRET_RESPONSE = 2,
 
     // Mobile -> Conduit, request version

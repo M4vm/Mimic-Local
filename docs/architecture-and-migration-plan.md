@@ -68,3 +68,12 @@ The Vue feature screens and their LCU endpoint logic can mostly remain. Conduit 
 ## Initial risk notes
 
 The source is an old, unmaintained codebase (Vue 2, TypeScript 3, Node-era dependencies, .NET Framework 4.6.1). Compatibility and dependency updates should be assessed separately from transport migration to keep regressions diagnosable. Rift currently permits broad CORS and all-interface binding, while the phone interface controls matchmaking actions; the replacement needs deliberate LAN access controls rather than assuming the home network is trusted. The existing short pairing code has limited entropy and should not alone authorize a session.
+
+## Migration progress: local authentication and service (2026-11-27)
+
+- Removed the Mimic JWT signing and token validation endpoints. Conduit registers its RSA public key with the local service and stores only the local pairing code.
+- The Node service now serves `web/dist` and accepts phone WebSockets on the same LAN origin. Conduit connects to `127.0.0.1:51001`; the QR code points to the PC's IPv4 LAN address.
+- Preserved the LCU integration: `LeagueUtils` still discovers the local client port and remoting token, and `LeagueConnection` still makes authenticated requests to `127.0.0.1`. Those credentials remain in Conduit and are never included in mobile messages.
+- Preserved encrypted device identity and the desktop approval prompt. LAN application messages currently travel over plain `ws://` because browsers do not provide WebCrypto on an ordinary phone-to-PC HTTP origin. Keep the service on a trusted private network; adding a locally trusted TLS certificate is still needed to restore transport confidentiality.
+- Data Dragon and CommunityDragon asset/data requests remain and are separate from Mimic authentication and session services. Removing those remaining online content lookups is a later self-hosting step.
+- The migration is not complete until the local service, Conduit, and a second LAN device have been built and exercised together. No build or runtime verification was performed for this change.

@@ -1,7 +1,6 @@
 import { Server as WebSocketServer, VerifyClientCallbackAsync } from "ws";
 import WebSocket = require("ws");
 import * as url from "url";
-import * as jwt from "jsonwebtoken";
 import * as db from "./database";
 import * as uuid from "uuid";
 import { Socket } from "net";
@@ -86,24 +85,17 @@ export default class WebSocketManager {
             // any URL here, since we won't read it back.
             const url = new URL("https://foo.com" + info.req.url!);
             
-            // Load token and pubkey from header (legacy) or URL query.
-            // If a token or pubkey is missing, abort.
-            const token = <string>info.req.headers.token || url.searchParams.get("token");
+            // Conduit authenticates to this local service using the registered code and key.
+            // This replaces hosted JWT registration; it is never sent to a third party.
+            const code = url.searchParams.get("code");
             const pubkey = <string>info.req.headers["public-key"] || url.searchParams.get("publicKey");
-            if (!token || !pubkey) return cb(false, 401, "Unauthorized");
+            if (!code || !pubkey) return cb(false, 401, "Unauthorized");
 
-            // Verify given JWT token.
-            const decoded = await new Promise<any>((resolve, reject) => {
-                jwt.verify(token, process.env.RIFT_JWT_SECRET!, (err: Error | null, dec: any) => {
-                    err ? reject(err) : resolve(dec)
-                });
-            });
-
-            const isValidCode = await db.potentiallyUpdate(decoded.code, pubkey);
+            const isValidCode = await db.potentiallyUpdate(code, pubkey);
             if (!isValidCode) return cb(false, 401, "Unauthorized");
 
             // Everything is good, allow the connection.
-            info.req.code = decoded.code;
+            info.req.code = code;
             cb(true);
         } catch (e) {
             console.log("[-] Disconnected Conduit due to failed handshake: " + e);

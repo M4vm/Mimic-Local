@@ -10,14 +10,14 @@ using System.Xml.Serialization;
 namespace Conduit
 {
     /**
-     * Class responsible for handling filesystem persistence. In particular, this stores our JWT and keypairs.
+     * Stores the local pairing code, device approvals, and Conduit's keypair.
      */
     class Persistence
     {
         public static string DATA_DIRECTORY = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Mimic");
         public static event Action OnHubCodeChanged;
 
-        private static readonly string HUB_TOKEN_PATH = Path.Combine(DATA_DIRECTORY, "token");
+        private static readonly string HUB_CODE_PATH = Path.Combine(DATA_DIRECTORY, "local-code");
         private static readonly string KEYPAIR_PATH = Path.Combine(DATA_DIRECTORY, "keys");
         private static readonly string DEVICES_PATH = Path.Combine(DATA_DIRECTORY, "devices");
         private static readonly RegistryKey BOOT_KEY = Registry.CurrentUser.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", true);
@@ -29,14 +29,14 @@ namespace Conduit
         }
 
         /**
-         * Returns the stored hub token for this computer, or null if none are found.
+         * Returns this PC's local pairing code, or null if none is stored.
          */
-        public static string GetHubToken()
+        public static string GetHubCode()
         {
             try
             {
-                if (!File.Exists(HUB_TOKEN_PATH)) return null;
-                return File.ReadAllText(HUB_TOKEN_PATH);
+                if (!File.Exists(HUB_CODE_PATH)) return null;
+                return File.ReadAllText(HUB_CODE_PATH);
             }
             catch
             {
@@ -45,28 +45,10 @@ namespace Conduit
             }
         }
 
-        /**
-         * Returns the code that needs to be entered on the mobile interface to connect to this
-         * phone. Returns null if no token is received yet.
-         */
-        public static string GetHubCode()
+        /** Stores the code assigned by this PC's local Mimic service. */
+        public static void SetHubCode(string code)
         {
-            var token = GetHubToken();
-            if (token == null) return null;
-
-            var base64Json = token.Split('.')[1];
-
-            // We need to pad to the nearest multiple of 4 here since jwts are stored without padding =s.
-            var jsonContents = Encoding.UTF8.GetString(Convert.FromBase64String(base64Json.PadRight(4 * ((base64Json.Length + 3) / 4), '=')));
-            return SimpleJson.DeserializeObject<dynamic>(jsonContents)["code"];
-        }
-
-        /**
-         * Writes the specified new hub JWT to storage.
-         */
-        public static void SetHubToken(string token)
-        {
-            File.WriteAllText(HUB_TOKEN_PATH, token);
+            File.WriteAllText(HUB_CODE_PATH, code);
 
             // Invoke listeners
             OnHubCodeChanged?.Invoke();

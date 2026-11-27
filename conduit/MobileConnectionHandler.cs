@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -9,16 +9,14 @@ using WebSocketSharp;
 namespace Conduit
 {
     /**
-     * This is the class that handles a direct talk with a mobile client. All messages are tunneled through
-     * Rift, but that is transparent to this class. For all purposes, this class acts as if there is a direct
-     * encrypted connection with the client (that somehow already knows our public key).
+     * Handles a mobile client relayed by the local service. Device identity is encrypted to Conduit's
+     * public key; League credentials are never sent to this handler or the phone.
      */
     class MobileConnectionHandler
     {
         public delegate void SendMessageDelegate(string s);
 
         private LeagueConnection league;
-        private byte[] key;
         private Dictionary<string, Regex> observedPaths = new Dictionary<string, Regex>();
 
         private SendMessageDelegate Send;
@@ -30,7 +28,7 @@ namespace Conduit
             this.league.OnWebsocketEvent += HandleLeagueEvent;
 
             this.SendRaw = send;
-            this.Send = msg => SendRaw("\"" + CryptoHelpers.EncryptAES(key, msg) + "\"");
+            this.Send = msg => SendRaw(msg);
         }
 
         /**
@@ -42,24 +40,10 @@ namespace Conduit
         }
 
         /**
-         * Handles a message incoming through rift. First checks its opcode, then possibly decrypts the contents.
+         * Handles a message relayed by the local service and checks its opcode.
          */
         public void HandleMessage(dynamic msg)
         {
-            if (key != null)
-            {
-                try
-                {
-                    var contents = CryptoHelpers.DecryptAES(key, (string) msg);
-                    this.HandleMimicMessage(SimpleJson.DeserializeObject(contents));
-                }
-                catch
-                {
-                    // Ignore message.
-                    return;
-                }
-            }
-        
             if (!(msg is JsonArray)) return;
 
             if (msg[0] == (long) MobileOpcode.Secret)
@@ -73,12 +57,11 @@ namespace Conduit
                 }
 
                 dynamic contents = SimpleJson.DeserializeObject(info);
-                if (contents["secret"] == null || contents["identity"] == null || contents["device"] == null || contents["browser"] == null) return;
+                if (contents["identity"] == null || contents["device"] == null || contents["browser"] == null) return;
 
                 // If this device is already approved, immediately respond.
                 if (Persistence.IsDeviceApproved(contents["identity"]))
                 {
-                    this.key = Convert.FromBase64String((string)contents["secret"]);
                     this.SendRaw("[" + (long) MobileOpcode.SecretResponse + ",true]");
                 }
                 else
@@ -89,10 +72,9 @@ namespace Conduit
                         // Else, prompt the user.
                         var window = new DeviceConnectionPrompt((string)contents["device"], (string)contents["browser"], result =>
                         {
-                            // If approved, save the device identity and set the key.
+                            // If approved, remember this device identity.
                             if (result)
                             {
-                                this.key = Convert.FromBase64String((string)contents["secret"]);
                                 Persistence.ApproveDevice(contents["identity"]);
                             }
 
@@ -107,6 +89,10 @@ namespace Conduit
                     promptThread.SetApartmentState(ApartmentState.STA);
                     promptThread.Start();
                 }
+            }
+            else
+            {
+                HandleMimicMessage(msg);
             }
         }
 
@@ -188,4 +174,4 @@ namespace Conduit
         Update = 9
     }
 }
- 
+

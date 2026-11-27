@@ -1,15 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web;
 using WebSocketSharp;
 
 namespace Conduit
 {
     /**
-     * This class handles all connection with the hub and delegates any threaded messages to their
-     * appropriate mobile connection handlers. This class is not responsible for ensuring that the JWT
-     * is valid or keeping track of rift/league connection state. The wrapper class for this class, 
-     * ConnectionManager, is in charge of reconnection and JWT registration.
+     * Handles the local Mimic WebSocket and delegates mobile sessions to their handlers.
      */
     class HubConnectionHandler
     {
@@ -24,11 +20,11 @@ namespace Conduit
         {
             this.league = league;
 
-            // Pass parameters in the URL.
+            // The registered code and public key stay on this PC/LAN service.
             socket = new WebSocket(
                 Program.HUB_WS
-                    + "?token=" + HttpUtility.UrlEncode(Persistence.GetHubToken())
-                    + "&publicKey=" + HttpUtility.UrlEncode(CryptoHelpers.ExportPublicKey())
+                    + "?code=" + Uri.EscapeDataString(Persistence.GetHubCode())
+                    + "&publicKey=" + Uri.EscapeDataString(CryptoHelpers.ExportPublicKey())
             );
 
             socket.OnMessage += HandleMessage;

@@ -1,18 +1,18 @@
-# :sparkles: Mimic - Rift
+# Mimic Local Service
 
-The server-side tunneling components for Mimic that faciliates communication between the mobile clients and Conduit instances without those Conduit instances needing to be exposed to the internet. This is also the component responsible for assigning unique identifiers to Conduit instances for them to identify themselves. All traffic going through Rift is encrypted; Rift (and thus whoever is hosting Rift) cannot read your messages or other sensitive traffic.
+This service runs on the League PC. It serves the built phone interface, stores local Conduit pairing state in SQLite, and relays WebSocket messages between the phone and Conduit. Device identity is encrypted to Conduit's public key and desktop approval is retained. LAN session traffic is not TLS-encrypted; keep this service on a trusted private network. It does not use Mimic accounts, JWT registration, remote session services, or a hosted Mimic backend.
 
 Rift is built using [Node.js](https://nodejs.org) and [TypeScript](https://www.typescriptlang.org). The database is powered by SQLite.
 
 ## Development
 
-You will need [Yarn](https://yarnpkg.com/lang/en/) for developing the Rift component, and at least Node 7+ for the async-await components.
+You will need Node.js and Yarn. The web client must be built before starting the service.
 
-After checking out the source, run `yarn install` to install all dependencies. You will only need to do this after pulling updates from Github.
+Build the phone interface with `cd web && yarn install && yarn build`. Then start this service with `cd rift && yarn install && yarn start`. It listens on port `51001` on all interfaces; open `http://<PC-LAN-address>:51001/` from a phone on the same network. Conduit connects to `127.0.0.1:51001` and retains the League client's local credentials only on the PC.
 
 During development, you can use `yarn watch` to automatically compile TypeScript files once they are edited. However, it is recommended to simply use `yarn start` to start the application, since this will also compile all TypeScript files into Javascript files.
 
-`yarn bundle` acts the same as `yarn watch`, except it will only compile the files once and not listen for edits.
+`yarn bundle` compiles the service once without starting it.
 
 ## License
 

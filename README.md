@@ -13,6 +13,17 @@ Mimic is a different UI for the new League client that renders on your phone as 
 
 This repository contains the source code for Mimic. [Looking for the page with features and downloads instead?](https://mimic.lol)
 
+## Running Mimic on your LAN
+
+The phone interface and pairing service run on the League PC. No Mimic account or hosted Mimic service is used.
+
+1. Build the web interface: `cd web`, `yarn install`, then `yarn build`.
+2. Start the local service: `cd rift`, `yarn install`, then `yarn start`.
+3. Start Conduit and League. Conduit connects to the service at `127.0.0.1:51001` and shows a QR code for the PC's LAN address.
+4. Scan the QR code from a phone connected to the same local network. Approve the device on the PC when prompted.
+
+The service listens on port `51001`. League's local API password and lockfile details remain inside Conduit on the PC and are not sent to the web client.
+
 ## Developing Mimic
 
 Mimic is composed of three different components: **web**, **conduit** and **rift**. Please read the appropriate READMEs in the subdirectories for information on how to develop for the platform.

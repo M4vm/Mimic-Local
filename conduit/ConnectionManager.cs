@@ -3,14 +3,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Net.Http;
 using WebSocketSharp;
-using System.Text;
 
 namespace Conduit
 {
     /**
-     * Class responsible for monitoring League and automatically connecting to Rift when needed.
-     * This class is also responsible for requesting/storing JWTs from rift and ensuring that they
-     * remain valid. All actual messaging is left to Hub/MobileConnectionHandler.
+     * Monitors the local League client and connects Conduit to the local Mimic service.
      */
     class ConnectionManager
     {
@@ -55,40 +52,30 @@ namespace Conduit
 
             try
             {
-                DebugLogger.Global.WriteMessage("Connecting to Rift...");
+                DebugLogger.Global.WriteMessage("Connecting to local Mimic service...");
 
                 // Cancel pending reconnect if there is one.
                 if (reconnectCancellationTokenSource != null)
                 {
-                    DebugLogger.Global.WriteMessage($"Canceling older reconnect to Rift.");
+                    DebugLogger.Global.WriteMessage($"Canceling older local reconnect.");
                     reconnectCancellationTokenSource.Cancel();
                     reconnectCancellationTokenSource = null;
                 }
 
-                // Ensure that our token is still valid...
-                bool valid = false; // in case first startup and hub token is empty
-                if (!Persistence.GetHubToken().IsNullOrEmpty())
+                // Register locally. No account, JWT, or remote session is involved.
+                if (Persistence.GetHubCode().IsNullOrEmpty())
                 {
-                    DebugLogger.Global.WriteMessage("Requesting hub token..");
-                    var response = await httpClient.GetStringAsync(Program.HUB + "/check?token=" + Persistence.GetHubToken());
-                    valid = response == "true";
-                    DebugLogger.Global.WriteMessage($"Hub token validity: {(valid ? "valid" : "invalid")}.");
-                }
-
-                // ... and request a new one if it isn't.
-                if (!valid)
-                {
-                    DebugLogger.Global.WriteMessage($"Requesting hub token..");
+                    DebugLogger.Global.WriteMessage("Requesting a local pairing code...");
                     var payload = "{\"pubkey\":\"" + CryptoHelpers.ExportPublicKey() + "\"}";
-                    var responseBlob = await httpClient.PostAsync(Program.HUB + "/register", new StringContent(payload, Encoding.UTF8, "application/json"));
+                    var responseBlob = await httpClient.PostAsync(Program.HUB + "/register", new System.Net.Http.StringContent(payload, System.Text.Encoding.UTF8, "application/json"));
                     var response = SimpleJson.DeserializeObject<dynamic>(await responseBlob.Content.ReadAsStringAsync());
-                    if (!response["ok"]) throw new Exception("Could not receive JWT from Rift");
+                    if (!response["ok"]) throw new Exception("Could not receive a local pairing code");
 
-                    Persistence.SetHubToken(response["token"]);
-                    DebugLogger.Global.WriteMessage($"Hub token: {response["token"]}.");
+                    Persistence.SetHubCode(response["code"]);
+                    DebugLogger.Global.WriteMessage("Received local pairing code.");
                 }
 
-                // Connect to hub. Will error if token is invalid or server is down, which will prompt a reconnection.
+                // Connect only to the local service. Failure queues a local retry.
                 hubConnectionHandler = new HubConnectionHandler(league);
                 hubConnectionHandler.OnClose += CloseAndReconnect;
 
@@ -104,7 +91,7 @@ namespace Conduit
             }
             catch (Exception e)
             {
-                DebugLogger.Global.WriteError($"Connection to Rift failed, an exception occurred: {e.ToString()}");
+                DebugLogger.Global.WriteError($"Connection to local Mimic failed: {e.ToString()}");
                 // Something happened that we didn't anticipate for.
                 // Just try again in a bit.
                 CloseAndReconnect();
@@ -116,7 +103,7 @@ namespace Conduit
          */
         public void Close()
         {
-            DebugLogger.Global.WriteMessage("Disconnecting from rift.");
+            DebugLogger.Global.WriteMessage("Disconnecting from local Mimic service.");
 
             // Already closed, don't error but just ignore.
             if (hubConnectionHandler == null) return;
@@ -143,11 +130,11 @@ namespace Conduit
                 // If this is an immediate reconnect, 
                 if (hasTriedImmediateReconnect)
                 {
-                    DebugLogger.Global.WriteWarning("Could not connect to Rift, retrying to connect to Rift in 5s...");
+                    DebugLogger.Global.WriteWarning("Could not connect to local Mimic, retrying in 5 seconds...");
                     await Task.Delay(5000, reconnectCancellationTokenSource.Token);
                 } else
                 {
-                    DebugLogger.Global.WriteWarning("Could not connect to Rift, retrying to connect to Rift immediately...");
+                    DebugLogger.Global.WriteWarning("Could not connect to local Mimic, retrying immediately...");
                     hasTriedImmediateReconnect = true;
                 }
 

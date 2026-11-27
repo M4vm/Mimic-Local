@@ -4,7 +4,7 @@
         <template v-if="!socket">
             <h2>Welcome to Mimic!</h2>
             <p>Enter your computer code to start controlling League from your phone. You can find the code by
-                right-clicking on the Mimic icon in the bottom right of your computer.</p>
+                opening the local Mimic window on your computer. Your phone must be on the same local network.</p>
 
             <code-entry class="code" v-model="code"></code-entry>
             <lcu-button class="button" :disabled="code.length !== 6" @click="connect">Connect!</lcu-button>
@@ -16,8 +16,8 @@
             <img src="../../static/poros/poro-question.png">
 
             <p style="margin-bottom: 40px">The computer belonging to the code you entered could not be found. Make sure
-                that both Conduit and League are running and
-                that you entered the code correctly.</p>
+                the local Mimic service, Conduit, and League are running, that your phone is on the same network,
+                and that you entered the code correctly.</p>
 
             <lcu-button class="button" @click="connect">Try Again</lcu-button>
             <lcu-button class="button" @click="$emit('reset')">Cancel</lcu-button>
@@ -35,13 +35,13 @@
             <lcu-button class="button" @click="$emit('reset')">Cancel</lcu-button>
         </template>
 
-        <!-- Connecting. This includes both connecting to Rift and talking through rift to the computer. -->
+        <!-- Connecting to the locally hosted service and desktop bridge. -->
         <template v-else-if="isConnecting">
             <h2>Connecting</h2>
             <img src="../../static/poros/poro-coolguy.png">
 
-            <p style="margin-bottom: 40px">Trying to connect to Mimic HQ... If this takes longer than a few seconds,
-                check your internet connection.</p>
+            <p style="margin-bottom: 40px">Connecting to the local Mimic service. If this takes longer than a few seconds,
+                check that the service is running and your phone is on the same network.</p>
 
             <lcu-button class="button" @click="$emit('reset')" type="deny">Cancel</lcu-button>
         </template>

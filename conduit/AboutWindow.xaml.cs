@@ -5,6 +5,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
+using System.Net;
+using System.Net.Sockets;
 
 namespace Conduit
 {
@@ -36,7 +38,10 @@ namespace Conduit
             Dispatcher.Invoke(() =>
             {
                 QRCodeGenerator qrGenerator = new QRCodeGenerator();
-                QRCodeData qrCodeData = qrGenerator.CreateQrCode("https://remote.mimic.lol/" + Persistence.GetHubCode(), QRCodeGenerator.ECCLevel.Q);
+                var address = Dns.GetHostEntry(Dns.GetHostName()).AddressList
+                    .FirstOrDefault(x => x.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(x));
+                var host = address == null ? "127.0.0.1" : address.ToString();
+                QRCodeData qrCodeData = qrGenerator.CreateQrCode("http://" + host + ":51001/?code=" + Persistence.GetHubCode(), QRCodeGenerator.ECCLevel.Q);
                 XamlQRCode qrCode = new XamlQRCode(qrCodeData);
 
                 ConnectionQR.Source = qrCode.GetGraphic(20);
