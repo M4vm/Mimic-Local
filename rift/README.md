@@ -16,4 +16,4 @@ During development, you can use `yarn watch` to automatically compile TypeScript
 
 ## License
 
-The Rift component of Mimic is released under the [MIT](https://github.com/molenzwiebel/Mimic/blob/master/LICENSE) license. See the index README for more info.
+The Rift component is released under the MIT license. See the repository's [LICENSE](../LICENSE).

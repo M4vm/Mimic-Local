@@ -166,10 +166,10 @@ export default class RuneEditor extends Vue {
     }
 
     /**
-     * @returns the style url to the ddragon image of the specified rune or rune style
+     * Rune names and selection remain available offline; artwork uses local fallbacks.
      */
     getRuneIconStyle(runeOrStyle: { icon: string }) {
-        return `background-image: url(https://ddragon.leagueoflegends.com/cdn/img/${runeOrStyle.icon})`;
+        return "";
     }
 
     /**

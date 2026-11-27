@@ -1,7 +1,7 @@
 import Vue from "vue";
 import Root, { Result } from "../root/root";
 import { Component } from "vue-property-decorator";
-import { loadDdragon, mapBackground, Role } from "@/constants";
+import { mapBackground, Role } from "@/constants";
 
 import Timer from "./timer.vue";
 import Members from "./members.vue";
@@ -324,20 +324,39 @@ export default class ChampSelect extends Vue {
                 ).length > 0).length === 0;
     }
 
-    /**
-     * Helper method to load the specified json name from the ddragon static data.
-     */
+    /** Load game metadata from the locally running League client's asset API. */
     public async loadStatic(filename: string): Promise<any> {
-        const ddragonVersion = await loadDdragon();
-        return new Promise(resolve => {
-            const req = new XMLHttpRequest();
-            req.onreadystatechange = () => {
-                if (req.status !== 200 || !req.responseText || req.readyState !== 4) return;
-                const map = JSON.parse(req.responseText);
-                resolve(map);
-            };
-            req.open("GET", `https://ddragon.leagueoflegends.com/cdn/${ddragonVersion}/data/en_US/${filename}`, true);
-            req.send();
+        const paths: { [name: string]: string } = {
+            "champion.json": "champions.json",
+            "summoner.json": "summoner-spells.json",
+            "runesReforged.json": "perkstyles.json"
+        };
+        const result = await this.$root.request("/lol-game-data/assets/v1/" + (paths[filename] || filename));
+        const rows = Array.isArray(result.content) ? result.content
+            : result.content && Array.isArray(result.content.champions) ? result.content.champions
+            : result.content && typeof result.content === "object" ? Object.keys(result.content).map(key => result.content[key]) : [];
+        const data: any = {};
+        if (filename === "runesReforged.json") {
+            const trees = result.content && Array.isArray(result.content.tree) ? result.content.tree
+                : result.content && Array.isArray(result.content.styles) ? result.content.styles : [];
+            return trees.map((tree: any) => ({
+                id: tree.id,
+                name: tree.name,
+                icon: "",
+                slots: (tree.slots || []).map((slot: any) => ({
+                    runes: (slot.runes || []).map((rune: any) => ({ id: rune.id, icon: "", name: rune.name }))
+                }))
+            }));
+        }
+        rows.forEach((entry: any) => {
+            if (entry && entry.id != null && entry.name) {
+                data[entry.alias || entry.id] = {
+                    id: entry.alias || String(entry.id),
+                    key: String(entry.id),
+                    name: entry.name
+                };
+            }
         });
+        return { data };
     }
 }

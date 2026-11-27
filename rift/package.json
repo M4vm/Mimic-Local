@@ -4,7 +4,7 @@
   "description": "Locally hosted Mimic web interface and LAN WebSocket bridge.",
   "main": "dist/index.js",
   "repository": {
-    "url": "https://github.com/molenzwiebel/mimic",
+    "url": "https://github.com/M4vm/Mimic-Local",
     "type": "git"
   },
   "scripts": {

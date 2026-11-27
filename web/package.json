@@ -3,7 +3,7 @@
     "version": "2.0.0",
     "private": true,
     "author": "Thijs Molendijk (molenzwiebel)",
-    "repository": "https://github.com/molenzwiebel/mimic",
+    "repository": "https://github.com/M4vm/Mimic-Local",
     "scripts": {
         "serve": "vue-cli-service serve",
         "build": "vue-cli-service build"

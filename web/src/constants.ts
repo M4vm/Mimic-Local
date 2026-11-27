@@ -1,20 +1,6 @@
-let ddragonPromise: Promise<string> | undefined;
-export async function loadDdragon(): Promise<string> {
-    if (ddragonPromise) return ddragonPromise;
+import OfflineIcon from "./static/poros/poro-question.png";
 
-    return ddragonPromise = new Promise((resolve, reject) => {
-        // Load ddragon async.
-        const req = new XMLHttpRequest();
-        req.onreadystatechange = () => {
-            if (req.readyState !== 4) return;
-            if (req.status !== 200 || !req.responseText) return reject();
-            const versions: string[] = JSON.parse(req.responseText);
-            resolve(versions[0]);
-        };
-        req.open("GET", "https://ddragon.leagueoflegends.com/api/versions.json", true);
-        req.send();
-    });
-}
+export const OFFLINE_ICON = OfflineIcon;
 
 export const POSITION_NAMES: { [key: string]: string } = {
     TOP: "Top",

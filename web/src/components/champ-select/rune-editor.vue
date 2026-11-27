@@ -16,23 +16,23 @@
             <div class="content" v-if="currentPage">
                 <span class="section-header">PRIMARY TREE</span>
                 <div class="tree-selector">
-                    <div v-for="tree in runes" class="tree" @click="selectPrimaryTree(tree.id)" :class="currentPage.primaryStyleId === tree.id && 'selected'" :style="getRuneIconStyle(tree)"></div>
+                    <div v-for="tree in runes" :title="tree.name" class="tree" @click="selectPrimaryTree(tree.id)" :class="currentPage.primaryStyleId === tree.id && 'selected'" :style="getRuneIconStyle(tree)"><span>{{ tree.name }}</span></div>
                 </div>
 
                 <div class="tree-runes">
                     <div v-for="(slot, idx) in getRuneTree(currentPage.primaryStyleId).slots" class="slot" :class="idx === 0 && 'keystone'">
-                        <div v-for="rune in slot.runes" :class="currentPage.selectedPerkIds[idx] === rune.id && 'selected'" @click="selectPrimaryRune(idx, rune.id)" class="rune" :style="getRuneIconStyle(rune)"></div>
+                        <div v-for="rune in slot.runes" :title="rune.name" :class="currentPage.selectedPerkIds[idx] === rune.id && 'selected'" @click="selectPrimaryRune(idx, rune.id)" class="rune" :style="getRuneIconStyle(rune)"><span class="offline-rune-label">{{ rune.name }}</span></div>
                     </div>
                 </div>
 
                 <span class="section-header">SECONDARY TREE</span>
                 <div class="tree-selector">
-                    <div v-for="tree in runes" class="tree" @click="selectSecondaryTree(tree.id)" :class="currentPage.subStyleId === tree.id && 'selected'" :style="getRuneIconStyle(tree)"></div>
+                    <div v-for="tree in runes" :title="tree.name" class="tree" @click="selectSecondaryTree(tree.id)" :class="currentPage.subStyleId === tree.id && 'selected'" :style="getRuneIconStyle(tree)"><span>{{ tree.name }}</span></div>
                 </div>
 
                 <div class="tree-runes">
                     <div v-for="(slot, idx) in (getRuneTree(currentPage.subStyleId) || { slots: [] }).slots.slice(1)" class="slot">
-                        <div v-for="rune in slot.runes" :class="(currentPage.selectedPerkIds[4] === rune.id || currentPage.selectedPerkIds[5] === rune.id) && 'selected'" @click="selectSecondaryRune(rune.id)" class="rune" :style="getRuneIconStyle(rune)"></div>
+                        <div v-for="rune in slot.runes" :title="rune.name" :class="(currentPage.selectedPerkIds[4] === rune.id || currentPage.selectedPerkIds[5] === rune.id) && 'selected'" @click="selectSecondaryRune(rune.id)" class="rune" :style="getRuneIconStyle(rune)"><span class="offline-rune-label">{{ rune.name }}</span></div>
                     </div>
                 </div>
 
@@ -47,7 +47,8 @@
                             class="rune stat"
                             :class="currentPage.selectedPerkIds[6 + idx] === option && 'selected'"
                             @click="selectStatRune(idx, option)"
-                            :style="'background-image: url(http://stelar7.no/cdragon/latest/perks/' + option + '.png)'">
+                            :title="getStatDescription(option)"
+                            >
                             <span style="padding-top: 180px">{{ getStatDescription(option) }}</span>
                         </div>
                     </div>
@@ -177,6 +178,14 @@
                 width 80px
                 height 80px
                 background-size cover
+                border 1px solid #c8aa6e
+                border-radius 50%
+                background-color rgba(30, 35, 40, 0.9)
+                display flex
+                align-items center
+                justify-content center
+                text-align center
+                font-size 12px
                 transition 0.3s ease
                 filter grayscale(100%)
 
@@ -224,9 +233,22 @@
                 width 128px
                 height 128px
                 background-size cover
+                border 1px solid #c8aa6e
+                border-radius 50%
+                background-color rgba(30, 35, 40, 0.9)
                 position relative
                 filter grayscale(100%)
                 transition 0.3s ease
+
+                .offline-rune-label
+                    position absolute
+                    left 4px
+                    right 4px
+                    top 50%
+                    transform translateY(-50%)
+                    text-align center
+                    font-size 12px
+                    color #f0e6d2
 
                 &.stat
                     width 100px

@@ -150,15 +150,7 @@ namespace Conduit
          */
         public void OpenGithub(object sender, EventArgs args)
         {
-            Process.Start("https://github.com/molenzwiebel/mimic");
-        }
-
-        /**
-         * Opens the project discord in the default browser.
-         */
-        public void OpenDiscord(object sender, EventArgs args)
-        {
-            Process.Start("https://discord.gg/bfxdsRC");
+            Process.Start("https://github.com/M4vm/Mimic-Local");
         }
 
         /**

@@ -2,7 +2,7 @@ import Root from "../root/root";
 import Vue from "vue";
 import { Component, Prop } from "vue-property-decorator";
 import { default as ChampSelect, ChampSelectState, ChampSelectMember } from "./champ-select";
-import { POSITION_NAMES } from "@/constants";
+import { POSITION_NAMES, OFFLINE_ICON } from "@/constants";
 
 @Component
 export default class Members extends Vue {
@@ -27,11 +27,11 @@ export default class Members extends Vue {
 
         // Show skins if everyone has picked.
         if (this.$parent.hasEveryonePicked) {
-            return `background-image: url(https://cdn.communitydragon.org/latest/champion/${champ.key}/splash-art/centered/skin/${member.selectedSkinId % 1000}), url(https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champ.id}_${member.selectedSkinId % 1000}.jpg); ${fade}`;
+            return `background-image: url(${OFFLINE_ICON}); ${fade}`;
         }
 
         // Else just show the champs.
-        return `background-image: url(https://cdn.communitydragon.org/latest/champion/${champ.key}/splash-art/centered), url(https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champ.id}_0.jpg); ${fade}`;
+        return `background-image: url(${OFFLINE_ICON}); ${fade}`;
     }
 
     /**
@@ -72,6 +72,6 @@ export default class Members extends Vue {
     getSummonerSpellImage(id: number): string {
         if (!this.$parent.summonerSpellDetails[id]) return "";
 
-        return `https://ddragon.leagueoflegends.com/cdn/${this.$root.ddragonVersion}/img/spell/${this.$parent.summonerSpellDetails[id].id}.png`;
+        return OFFLINE_ICON;
     }
 }

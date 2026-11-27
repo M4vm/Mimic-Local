@@ -42,6 +42,7 @@
     import { LobbyMember } from "./lobby";
     import { POSITION_NAMES, roleImage as constantRoleImage } from "../../constants";
     import Root from "../root/root";
+    import { OFFLINE_ICON } from "@/constants";
 
     @Component
     export default class LobbyMemberComponent extends Vue {
@@ -57,7 +58,7 @@
         showModeration: boolean;
 
         get summonerIcon(): string {
-            return `https://ddragon.leagueoflegends.com/cdn/${this.$root.ddragonVersion}/img/profileicon/${this.member.summoner.profileIconId}.png`;
+            return OFFLINE_ICON;
         }
 
         get positions(): string {

@@ -21,7 +21,7 @@ document.addEventListener("touchstart", () => {},false);
 
 // Check for some things we require that aren't in all browsers.
 if (typeof window.crypto === "undefined"
-    || (typeof window.crypto.subtle === "undefined" && typeof window.crypto.webkitSubtle === "undefined")
+    || typeof window.crypto.getRandomValues !== "function"
     || typeof TextEncoder === "undefined"
     || typeof [].includes === "undefined"
     || typeof Uint8Array === "undefined") {

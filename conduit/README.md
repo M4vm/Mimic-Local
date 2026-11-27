@@ -10,4 +10,4 @@ Simply opening the `MimicConduit.sln` file in [Visual Studio](https://www.visual
 
 ## License
 
-The conduit component of Mimic is released under the [MIT](https://github.com/molenzwiebel/Mimic/blob/master/LICENSE) license. See the index README for more info.
+The conduit component is released under the MIT license. See the repository's [LICENSE](../LICENSE).

@@ -2,6 +2,7 @@ import Vue from "vue";
 import { Component, Prop } from "vue-property-decorator";
 import { ChampSelectState, default as ChampSelect } from "./champ-select";
 import Root from "../root/root";
+import { OFFLINE_ICON } from "@/constants";
 
 @Component
 export default class SummonerPicker extends Vue {
@@ -64,6 +65,6 @@ export default class SummonerPicker extends Vue {
     getSummonerSpellImage(id: number): string {
         if (!this.$parent.summonerSpellDetails[id]) return "";
 
-        return `https://ddragon.leagueoflegends.com/cdn/${this.$root.ddragonVersion}/img/spell/${this.$parent.summonerSpellDetails[id].id}.png`;
+        return OFFLINE_ICON;
     }
 }

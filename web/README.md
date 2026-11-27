@@ -1,6 +1,6 @@
 # :iphone: Mimic - Web
 
-The web component for Mimic. Uses [Vue](https://vuejs.org), [TypeScript](https://www.typescriptlang.org) and [Stylus](http://stylus-lang.com). This is the actual component that powers the web application. It is served using a simple Nginx static host, with CloudFlare for caching.
+The phone interface for Mimic Local. It uses Vue, TypeScript, and Stylus and is served by the local Rift service. Runtime game metadata comes from the League client's local asset API; the web UI does not request third-party APIs, analytics, fonts, stylesheets, or image hosts.
 
 ## Development
 
@@ -16,4 +16,4 @@ Building is managed through vue-cli. It takes care of automatically optimizing, 
 
 ## License
 
--The web component of Mimic is released under the [MIT](https://github.com/molenzwiebel/Mimic/blob/master/LICENSE) license. See the index README for more info.
+The web component is released under the MIT license. See the repository's [LICENSE](../LICENSE).

@@ -8,9 +8,9 @@ This review covers the repository as cloned, before migration changes. The sourc
 
 ```text
 Phone browser (web)
-  └─ WSS to rift.mimic.lol/mobile, enters six digit code
+  └─ same-origin WebSocket to the local LAN service, enters the code and temporary token
        └─ Rift verifies code and relays encrypted peer messages
-            └─ WSS from Conduit to rift.mimic.lol/conduit
+            └─ loopback WebSocket from Conduit to the local service
                  └─ Conduit reads local LeagueClientUx process credentials
                       └─ HTTPS + WSS to League Client Update (127.0.0.1)
 ```
@@ -19,31 +19,28 @@ Phone browser (web)
 
 `web/src/main.ts` boots the Vue application. `web/src/components` contains the lobby, queue, invites, ready-check, and champion-select screens. The screens call a root-level LCU request/subscription abstraction in `root.ts`; it sends endpoint requests and subscriptions over the browser WebSocket wrapper in `rift-socket.ts`. Pairing UX lives in `socket-state.vue` and `code-entry.vue`. The browser does not call the LCU directly: it needs Conduit to bridge to it.
 
-The browser connection is hardcoded to `wss://rift.mimic.lol/mobile`. It requests the Conduit's public key by code, establishes a random shared AES key using RSA, and encrypts subsequent messages end-to-end. The server relays the ciphertext. Conduit prompts the desktop user to approve unknown device identities and persists approvals locally. Existing pairing is not a user account system or authorization roles model; possession of the short code starts the pairing handshake, with desktop approval as the intended authorization gate.
+Before the LAN migration, the browser connected to a hosted relay. It requested Conduit's public key by code, established a random shared AES key using RSA, and encrypted subsequent messages end-to-end. The relay handled the opaque ciphertext. Conduit prompted the desktop user to approve unknown device identities and persisted approvals locally. The current implementation uses the same approval model with a temporary LAN pairing token.
 
 ### Windows Conduit
 
-`conduit/Program.cs` defines the application and hardcodes `https://rift.mimic.lol` and its WSS endpoint. Startup and `ConnectionManager.cs` coordinate tray/UI state and retry behavior. `LeagueUtils.cs` locates `LeagueClientUx`, reads its command line for the local remoting port and auth token, and `LeagueConnection.cs` uses those credentials for local HTTPS requests and a WAMP WebSocket subscription to LCU events. `MobileConnectionHandler.cs` translates the web protocol to LCU requests and subscriptions. `HubConnectionHandler.cs` maintains the remote Rift socket and fans messages out to mobile peers.
+`conduit/Program.cs` configures loopback endpoints for the local service. Startup and `ConnectionManager.cs` coordinate tray/UI state and retry behavior. `LeagueUtils.cs` locates `LeagueClientUx`, reads its lockfile for local connection details, and `LeagueConnection.cs` uses those credentials for local HTTPS requests and a WAMP WebSocket subscription to LCU events. `MobileConnectionHandler.cs` translates the web protocol to LCU requests and subscriptions. `HubConnectionHandler.cs` maintains the local service socket and fans messages out to mobile peers.
 
-`Persistence.cs` stores the Rift JWT, RSA identity keys, approved device identities, and startup preference under the user's AppData `Mimic` directory / Windows registry. The JWT and signing workflow identify a Conduit registration at Rift; they are not Riot authentication credentials. The LCU credential is discovered locally at runtime.
+`Persistence.cs` stores the RSA identity keys, approved device identities, local pairing code, and startup preference under the user's AppData `Mimic` directory / Windows registry. LCU credentials are discovered locally at runtime and are not stored in the browser.
 
 ### Rift service
 
-`rift/src/index.ts` starts an HTTP server on `PORT` or `51001`, creates the SQLite database, and requires `RIFT_JWT_SECRET`. `web.ts` provides `GET /`, `POST /register` (public key to signed JWT/code registration), and `GET /check?token=...` (token validity). `sockets.ts` upgrades `/conduit` and `/mobile`; it authenticates Conduit with a JWT, maps registered codes to online sockets, pairs mobile peers, and relays opaque encrypted payloads. `database.ts` holds the persistent `conduit_instances` mapping (six-digit code and public key) in `database.db` in the process working directory. There is no user profile store or account database.
+`rift/src/index.ts` starts the local HTTP server using `PORT` (default 3000), creates a local SQLite database, and serves the built web client. `web.ts` provides read-only status plus loopback/control-token protected local registration and temporary pairing-token routes. `sockets.ts` upgrades `/conduit` and `/mobile`, validates local Conduit registration and temporary phone pairing, and relays encrypted payloads. `database.ts` holds the local Conduit code/public-key mapping in `database.db` in the service directory. There is no user profile store or account database.
 
 ### Endpoint and external service inventory
 
 | Origin / endpoint | Caller | Purpose | Migration relevance |
 |---|---|---|---|
-| `https://rift.mimic.lol/register` | Conduit | Register public key, obtain JWT and code | Remove by replacing registration with local pairing/session setup |
-| `wss://rift.mimic.lol/conduit` | Conduit | Keep desktop bridge reachable and relay mobile traffic | Replace with direct phone-to-host LAN WebSocket |
-| `wss://rift.mimic.lol/mobile` | Web | Pair phone to Conduit using code | Replace with same-origin/local-host WebSocket and LAN pairing |
-| Rift `GET /check` | Defined by service | Check registered JWT | Not observed in the primary runtime call sites; retire with hosted registration |
+| Former hosted registration and relay | Conduit and web | Register desktop and relay mobile traffic | Removed; replaced by local HTTP and WebSocket endpoints |
+| Former hosted token validation | Defined by service | Check registered token | Removed with hosted registration |
 | `https://127.0.0.1:{port}` and `wss://127.0.0.1:{port}` | Conduit | LCU REST requests and event WebSocket | Preserve; this is the local League integration |
-| `https://ddragon.leagueoflegends.com` | Web | Version list and champion/item/spell/profile assets/data | Optional external content dependency; bundle/cache or configure a local asset source for offline operation |
-| `https://cdn.communitydragon.org` | Web | Champion splash art fallback | Optional external content dependency; bundle/cache or replace with local assets |
+| League Client Update localhost APIs | Conduit | Authenticated local client requests, events, and game metadata/assets | Preserve as the only runtime data source |
 
-Other URLs in the tree are documentation, standards, source attribution, and build badges rather than runtime APIs. Current CORS is unrestricted in Rift, and Rift binds `0.0.0.0`; both should be reconsidered in the self-hosted threat model.
+Other external URLs in dependency lockfiles are package sources used during dependency installation. The built application does not call third-party services at runtime. CORS is disabled; the service binds to LAN interfaces but rejects non-private peers.
 
 ## Feature preservation
 
@@ -55,7 +52,7 @@ The Vue feature screens and their LCU endpoint logic can mostly remain. Conduit 
 2. **Replace hosted pairing and relay.** Add local registration/session semantics with high-entropy, short-lived pairing credentials (the existing six-digit code can be a display aid, not the sole secret). Phone connects to the PC's LAN address; the local service authenticates it and relays to the local LCU bridge. Keep desktop approval and encrypted session negotiation, and bind sessions to the specific local host.
 3. **Serve the frontend locally.** Build Vue assets into the local service and serve them on the same origin as its WebSocket endpoint. Expose a configurable LAN bind address/port, show the LAN URL and pairing details in Conduit's UI, and provide clear firewall guidance. Preserve local-only access by default; do not add router port forwarding or public relay behavior.
 4. **Preserve and harden LCU integration.** Keep process discovery and LCU request/event translation. Validate allowed paths/methods and message sizes, handle client restarts, and make the local service inaccessible from outside the LAN unless explicitly configured. Keep LCU credentials on the host and never send them to the phone.
-5. **Make optional game content self-contained.** Identify all runtime Data Dragon and CommunityDragon reads, then choose bundled assets, a local cache with documented refresh, or an explicit optional online mode. Do not mistake these cosmetic/static data URLs for Mimic authentication dependencies.
+5. **Keep game data local.** Read champion, summoner-spell, and rune metadata from the running League client's local asset API. Use packaged local artwork where available and local fallbacks otherwise.
 6. **Retire obsolete cloud infrastructure after parity.** Once phone pairing, lobby flow, event updates, reconnects, and device approval work over LAN, remove Rift JWT/database/relay deployment and hosted URL constants, update setup docs, and then remove unused packages. Keep changes incremental so each old component's role is accounted for.
 7. **Validate deployment and security.** Build each supported component; test from the host and a second LAN device; verify League close/restart and browser reconnect behavior; inspect network traffic to confirm no Mimic-host requests and no LCU credentials leave the PC. Confirm firewall behavior, origin policy, session expiry/revocation, and LAN trust assumptions.
 
@@ -67,15 +64,15 @@ The Vue feature screens and their LCU endpoint logic can mostly remain. Conduit 
 
 ## Initial risk notes
 
-The source is an old, unmaintained codebase (Vue 2, TypeScript 3, Node-era dependencies, .NET Framework 4.6.1). Compatibility and dependency updates should be assessed separately from transport migration to keep regressions diagnosable. Rift currently permits broad CORS and all-interface binding, while the phone interface controls matchmaking actions; the replacement needs deliberate LAN access controls rather than assuming the home network is trusted. The existing short pairing code has limited entropy and should not alone authorize a session.
+The source is an old codebase (Vue 2, TypeScript 3, Node-era dependencies, .NET Framework 4.6.1). Compatibility updates should be assessed separately from transport migration. The LAN interface uses a temporary high-entropy token and desktop device approval; all-interface binding is constrained by source-address and origin checks.
 
 ## Migration progress: local authentication and service (2026-11-27)
 
 - Removed the Mimic JWT signing and token validation endpoints. Conduit registers its RSA public key with the local service and stores only the local pairing code.
 - The Node service now serves `web/dist` and accepts phone WebSockets on the same LAN origin. Conduit connects to the dynamically selected local port (3000 by default); the QR code points to the PC's IPv4 LAN address.
 - Preserved the LCU integration: `LeagueUtils` still discovers the local client port and remoting token, and `LeagueConnection` still makes authenticated requests to `127.0.0.1`. Those credentials remain in Conduit and are never included in mobile messages.
-- Preserved encrypted device identity and the desktop approval prompt. LAN application messages currently travel over plain `ws://` because browsers do not provide WebCrypto on an ordinary phone-to-PC HTTP origin. Keep the service on a trusted private network; adding a locally trusted TLS certificate is still needed to restore transport confidentiality.
-- Data Dragon and CommunityDragon asset/data requests remain and are separate from Mimic authentication and session services. Removing those remaining online content lookups is a later self-hosting step.
+- Preserved encrypted device identity and desktop approval. Mobile messages use the negotiated AES session key. The LAN page itself remains HTTP; the bridge rejects non-private peers and restricts WebSocket origins.
+- As of the offline-dependency migration, game metadata comes from League's local asset API and artwork uses local fallbacks. No third-party runtime API is required by the web client.
 - The migration is not complete until the local service, Conduit, and a second LAN device have been built and exercised together. No build or runtime verification was performed for this change.
 
 ## Migration progress: managed LAN server (2026-11-27)
@@ -102,3 +99,10 @@ The source is an old, unmaintained codebase (Vue 2, TypeScript 3, Node-era depen
 ## LAN security implementation notes
 
 Phone WebSocket upgrades require a short-lived random pairing token generated by the desktop process through a loopback-only control endpoint. The control endpoint requires a per-process secret passed only to the local service process. HTTP and WebSocket peers are filtered to loopback, private, or link-local address ranges; WebSocket Origin must match the Host. The token is included in the desktop-generated QR URL and is not stored in browser local storage. A device identity and random AES-256 key are encrypted to Conduit; subsequent mobile payloads are AES encrypted. The desktop Settings window lists connected devices and provides a disconnect action. LCU credentials remain in the desktop process.
+
+## Offline dependency migration (2026-11-27)
+
+- Removed runtime requests to hosted game-data, art, icon-font, stylesheet, font, and analytics services. Champion, summoner-spell, and rune metadata now comes from the local League client asset API; decorative images use a bundled local fallback.
+- Removed the original project website and community links from app flows. Source links point to the fork; license notices use the checked-in license.
+- The `MIMIC_PORT`, `MIMIC_LOCAL_ROOT`, and `MIMIC_NODE` values remain supported local install overrides. `MIMIC_CONTROL_TOKEN` is generated per launch and passed only to the local service process. `PORT`, `NODE_ENV`, and `BASE_URL` remain build/runtime integration settings.
+- Package-manager lockfiles still name package registry URLs for initial dependency installation. They are not runtime connections; after dependencies and build output are present, the application core runs offline.
