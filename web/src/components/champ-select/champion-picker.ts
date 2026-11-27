@@ -21,6 +21,9 @@ export default class ChampionPicker extends Vue {
     // List of champions that the current user can ban. Includes already banned champions.
     bannableChampions: number[] = [];
 
+    // The ARAM: Mayhem flow offers a small champion subset instead of the full pool.
+    subsetChampions: number[] = [];
+
     searchTerm = "";
 
     created() {
@@ -33,6 +36,12 @@ export default class ChampionPicker extends Vue {
         this.$root.observe("/lol-champ-select/v1/bannable-champion-ids", result => {
             this.bannableChampions = (result.status === 200 ? result.content : this.bannableChampions).filter((x: number) => !!this.$parent.championDetails[x]);
             this.bannableChampions.sort((a, b) => this.$parent.championDetails[a].name.localeCompare(this.$parent.championDetails[b].name));
+        });
+
+        this.$root.observe("/lol-lobby-team-builder/champ-select/v1/subset-champion-list", result => {
+            this.subsetChampions = result.status === 200 && Array.isArray(result.content)
+                ? result.content.filter((id: number) => typeof id === "number")
+                : [];
         });
     }
 
@@ -49,6 +58,7 @@ export default class ChampionPicker extends Vue {
     destroyed() {
         this.$root.unobserve("/lol-champ-select/v1/pickable-champion-ids");
         this.$root.unobserve("/lol-champ-select/v1/bannable-champion-ids");
+        this.$root.unobserve("/lol-lobby-team-builder/champ-select/v1/subset-champion-list");
     }
 
     /**
@@ -56,6 +66,17 @@ export default class ChampionPicker extends Vue {
      */
     get selectableChampions(): number[] {
         if (!this.state) return [];
+
+        // ARAM: Mayhem offers a subset directly; bans do not filter that subset.
+        if (this.subsetChampions.length > 0) {
+            return this.subsetChampions
+                .filter(id => {
+                    const champion = this.$parent.championDetails[id];
+                    return !!champion && champion.name.toLowerCase().includes(this.searchTerm.toLowerCase());
+                })
+                .sort((a, b) => this.$parent.championDetails[a].name.localeCompare(this.$parent.championDetails[b].name));
+        }
+
         const isCurrentlyBanning = this.$parent.currentTurn && this.$parent.currentTurn.filter(x => x.type === "ban" && x.actorCellId === this.state.localPlayerCellId && !x.completed).length > 0;
 
         const allActions = (<ChampSelectAction[]>[]).concat(...this.state.actions);
@@ -63,7 +84,7 @@ export default class ChampionPicker extends Vue {
         const selectable = (isCurrentlyBanning ? this.bannableChampions : this.pickableChampions).filter(x => bannedChamps.indexOf(x) === -1);
 
         return selectable
-            .filter(x => this.$parent.championDetails[x].name.toLowerCase().includes(this.searchTerm.toLowerCase()))
+            .filter(x => this.$parent.championDetails[x] && this.$parent.championDetails[x].name.toLowerCase().includes(this.searchTerm.toLowerCase()))
             .sort((a, b) => this.$parent.championDetails[a].name.localeCompare(this.$parent.championDetails[b].name));
     }
 
