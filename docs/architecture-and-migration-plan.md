@@ -85,3 +85,10 @@ The source is an old, unmaintained codebase (Vue 2, TypeScript 3, Node-era depen
 - The Settings window shows server state, local loopback URL, LAN URL, and the pairing QR code. It refreshes the visible address as interfaces change; wildcard binding lets the server remain reachable as addresses change. The default port is 3000, with `MIMIC_PORT` as a configurable starting port and a 100-port fallback scan.
 - The service currently requires the web UI and Node service to be built before Conduit can launch them. Set `MIMIC_LOCAL_ROOT` if the built files are outside the repository layout, and `MIMIC_NODE` if Node is not on `PATH`.
 - No build or runtime verification was performed for this change.
+
+## Migration progress: League detection (2026-11-27)
+
+- Conduit now checks for `LeagueClientUx` continuously, reports install/process/API status in the tray and Settings, and retries the local API connection every two seconds.
+- It locates and parses a League `lockfile` beside the discovered client executable, then falls back to `--app-port` and `--remoting-auth-token` process arguments when needed. The local port/token stay in the Windows backend process.
+- The monitor detects client exit and changed process/port/token values, closes stale LCU/WebSocket sessions, and reconnects when League starts or restarts.
+- No build or live League-client verification was performed for this change.

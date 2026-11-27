@@ -10,8 +10,10 @@ namespace Conduit
         private NotifyIcon icon;
         private MenuItem codeMenuItem;
         private MenuItem serverStatusMenuItem;
+        private MenuItem leagueStatusMenuItem;
         private ConnectionManager manager;
         public LocalServerManager LocalServer { get; private set; }
+        public string LeagueStatus => manager == null ? "Searching for League of Legends..." : manager.LeagueStatus;
 
         public App()
         {
@@ -20,6 +22,7 @@ namespace Conduit
                 Enabled = false
             };
             serverStatusMenuItem = new MenuItem { Enabled = false, Text = "Local server: starting" };
+            leagueStatusMenuItem = new MenuItem { Enabled = false, Text = "League: searching" };
 
             icon = new NotifyIcon
             {
@@ -33,6 +36,7 @@ namespace Conduit
                         Enabled = false
                     },
                     serverStatusMenuItem,
+                    leagueStatusMenuItem,
                     codeMenuItem,
                     new MenuItem("Settings", (sender, ev) =>
                     {
@@ -57,6 +61,9 @@ namespace Conduit
             LocalServer = new LocalServerManager();
             LocalServer.OnStatusChanged += HandleLocalServerStatusChanged;
             LocalServer.Start();
+            manager = new ConnectionManager(this);
+            manager.OnLeagueStatusChanged += HandleLeagueStatusChanged;
+            leagueStatusMenuItem.Text = "League: " + manager.LeagueStatus;
             Persistence.OnHubCodeChanged += UpdateCodeMenuItemText;
             UpdateCodeMenuItemText();
 
@@ -89,16 +96,20 @@ namespace Conduit
             Dispatcher.BeginInvoke(new System.Action(() =>
             {
                 serverStatusMenuItem.Text = "Local server: " + LocalServer.Status + " (port " + LocalServer.Port + ")";
-                if (LocalServer.Status == "Running" && manager == null)
-                    manager = new ConnectionManager(this);
                 UpdateCodeMenuItemText();
             }));
+        }
+
+        private void HandleLeagueStatusChanged(string status)
+        {
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+            Dispatcher.BeginInvoke(new System.Action(() => leagueStatusMenuItem.Text = "League: " + status));
         }
 
         protected override void OnExit(System.Windows.ExitEventArgs e)
         {
             Persistence.OnHubCodeChanged -= UpdateCodeMenuItemText;
-            if (manager != null) manager.Close();
+            if (manager != null) manager.Stop();
             if (LocalServer != null) LocalServer.Stop();
             icon.Visible = false;
             base.OnExit(e);

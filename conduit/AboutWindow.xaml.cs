@@ -75,7 +75,9 @@ namespace Conduit
             }
 
             var localServer = ((App)Application.Current).LocalServer;
+            var app = (App)Application.Current;
             ServerStatusLabel.Text = "Server status: " + localServer.Status;
+            LeagueStatusLabel.Text = "League: " + app.LeagueStatus;
             var addresses = localServer.GetLanAddresses();
             if (localServer.Status == "Running" && addresses.Length > 0)
             {

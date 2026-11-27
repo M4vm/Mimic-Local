@@ -17,14 +17,19 @@ namespace Conduit
         private LeagueConnection league;
         private HubConnectionHandler hubConnectionHandler;
         private bool isNewLaunch = true;
+        private bool stopping;
         private bool hasTriedImmediateReconnect = false; // after a DC, we first try to reconnect immediately. If that fails, do a 5s backoff
 
         private CancellationTokenSource reconnectCancellationTokenSource;
+
+        public event Action<string> OnLeagueStatusChanged;
+        public string LeagueStatus => league.Status;
 
         public ConnectionManager(App app)
         {
             this.app = app;
             this.league = new LeagueConnection();
+            this.league.OnStatusChanged += status => OnLeagueStatusChanged?.Invoke(status);
 
             // Hook up league events.
             league.OnConnected += () =>
@@ -47,6 +52,7 @@ namespace Conduit
          */
         public async void Connect()
         {
+            if (stopping) return;
             if (hubConnectionHandler != null) throw new Exception("Already connected.");
             if (!league.IsConnected) return;
 
@@ -74,6 +80,8 @@ namespace Conduit
                     Persistence.SetHubCode(response["code"]);
                     DebugLogger.Global.WriteMessage("Received local pairing code.");
                 }
+
+                if (stopping || !league.IsConnected) return;
 
                 // Connect only to the local service. Failure queues a local retry.
                 hubConnectionHandler = new HubConnectionHandler(league);
@@ -105,6 +113,12 @@ namespace Conduit
         {
             DebugLogger.Global.WriteMessage("Disconnecting from local Mimic service.");
 
+            if (reconnectCancellationTokenSource != null)
+            {
+                reconnectCancellationTokenSource.Cancel();
+                reconnectCancellationTokenSource = null;
+            }
+
             // Already closed, don't error but just ignore.
             if (hubConnectionHandler == null) return;
 
@@ -121,6 +135,7 @@ namespace Conduit
          */
         public async void CloseAndReconnect()
         {
+            if (stopping) return;
             Close();
 
             try
@@ -145,6 +160,14 @@ namespace Conduit
                 DebugLogger.Global.WriteError($"Our reconnect to Rift got canceled, reason: {e.ToString()}");
                 // Delay got cancelled. Ignore error.
             }
+        }
+
+        public void Stop()
+        {
+            stopping = true;
+            Close();
+            league.Stop();
+            OnLeagueStatusChanged = null;
         }
     }
 }

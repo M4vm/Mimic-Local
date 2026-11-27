@@ -6,6 +6,7 @@ using System.Net.Http.Headers;
 using System.Security.Authentication;
 using System.Text;
 using System.Threading.Tasks;
+using System.Threading;
 using WebSocketSharp;
 
 namespace Conduit
@@ -21,16 +22,22 @@ namespace Conduit
 
         private WebSocket socketConnection;
         private Tuple<Process, string, string> processInfo;
-        private bool connected;
+        private volatile bool connected;
+        private volatile bool stopping;
+        private int monitorRunning;
+        private Timer monitorTimer;
+        private string status = "Searching for League of Legends...";
 
         public event Action OnConnected;
         public event Action OnDisconnected;
         public event Action<OnWebsocketEventArgs> OnWebsocketEvent;
+        public event Action<string> OnStatusChanged;
 
         /**
          * Returns if this connection is currently connected.
          */
         public bool IsConnected => connected;
+        public string Status => status;
 
         /**
          * Creates a new LeagueConnection instance. This will immediately start trying
@@ -56,8 +63,8 @@ namespace Conduit
                 });
             }
 
-            // Run after a slight delay.
-            Task.Delay(2000).ContinueWith(e => TryConnectOrRetry());
+            SetStatus(LeagueUtils.DetectionStatus);
+            monitorTimer = new Timer(_ => MonitorLeague(), null, 0, 2000);
         }
 
         /**
@@ -68,62 +75,115 @@ namespace Conduit
             OnWebsocketEvent = null;
         }
 
-        /**
-         * Tries to connect to a currently running league process. Called
-         * by the connection timer every 5 seconds.
-         */
-        private void TryConnect()
+        private void SetStatus(string value)
         {
+            if (status == value) return;
+            status = value;
+            OnStatusChanged?.Invoke(value);
+        }
+
+        private void MonitorLeague()
+        {
+            if (stopping || Interlocked.Exchange(ref monitorRunning, 1) != 0) return;
             try
             {
-                // We're already connected.
-                if (connected) return;
+                var discovered = LeagueUtils.GetLeagueStatus();
+                if (connected)
+                {
+                    var sameClient = discovered != null
+                        && processInfo != null
+                        && discovered.Item1.Id == processInfo.Item1.Id
+                        && discovered.Item2 == processInfo.Item2
+                        && discovered.Item3 == processInfo.Item3;
 
-                // Check league status, abort if league is not running.
-                var status = LeagueUtils.GetLeagueStatus();
-                if (status == null) return;
+                    if (!sameClient)
+                    {
+                        Disconnect(LeagueUtils.DetectionStatus);
+                    }
+                    else
+                    {
+                        discovered.Item1.Dispose();
+                        SetStatus("Connected to the local League client.");
+                        return;
+                    }
+                }
 
-                // Set the password and base address for our httpclient so we don't have to specify it every time.
-                var byteArray = Encoding.ASCII.GetBytes("riot:" + status.Item2);
-                HTTP_CLIENT.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(byteArray));
+                if (discovered == null)
+                {
+                    SetStatus(LeagueUtils.DetectionStatus);
+                    return;
+                }
 
-                // Connect to our websocket.
-                socketConnection = new WebSocket("wss://127.0.0.1:" + status.Item3 + "/", "wamp");
-                socketConnection.SetCredentials("riot", status.Item2, true);
-
-                socketConnection.SslConfiguration.EnabledSslProtocols = SslProtocols.Tls12;
-                socketConnection.SslConfiguration.ServerCertificateValidationCallback = (a, b, c, d) => true;
-                socketConnection.OnMessage += HandleMessage;
-                socketConnection.OnClose += HandleDisconnect;
-                socketConnection.Connect();
-                // Subscribe to Json API events from the LCU.
-                socketConnection.Send("[5,\"OnJsonApiEvent\"]");
-
-                // Update local state.
-                processInfo = status;
-                connected = true;
-
-                // Emit our events.
-                OnConnected?.Invoke();
+                if (stopping)
+                {
+                    discovered.Item1.Dispose();
+                    return;
+                }
+                TryConnect(discovered);
             }
-            catch (Exception e)
+            catch (Exception ex)
             {
-                processInfo = null;
-                connected = false;
-                DebugLogger.Global.WriteError($"Exception occurred trying to connect to League of Legends: {e.ToString()}");
+                SetStatus("Unable to inspect League; retrying automatically.");
+                DebugLogger.Global.WriteError("League detection failed: " + ex.Message);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref monitorRunning, 0);
             }
         }
 
-        /**
-         * Wrapper around TryConnect that will retry after a fixed delay if the connection fails.
-         */
-        private void TryConnectOrRetry()
+        private void TryConnect(Tuple<Process, string, string> discovered)
         {
-            if (connected) return;
-            TryConnect();
+            WebSocket socket = null;
+            try
+            {
+                if (stopping)
+                {
+                    discovered.Item1.Dispose();
+                    return;
+                }
+                if (discovered.Item1.HasExited)
+                {
+                    discovered.Item1.Dispose();
+                    SetStatus("League closed while Mimic was connecting; searching again.");
+                    return;
+                }
 
-            // Call this function again 2s later.
-            Task.Delay(2000).ContinueWith(a => TryConnectOrRetry());
+                // Keep the League credentials inside this backend process.
+                var byteArray = Encoding.ASCII.GetBytes("riot:" + discovered.Item2);
+                HTTP_CLIENT.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(byteArray));
+
+                socket = new WebSocket("wss://127.0.0.1:" + discovered.Item3 + "/", "wamp");
+                socket.SetCredentials("riot", discovered.Item2, true);
+                socket.SslConfiguration.EnabledSslProtocols = SslProtocols.Tls12;
+                socket.SslConfiguration.ServerCertificateValidationCallback = (a, b, c, d) => true;
+                socket.OnMessage += HandleMessage;
+                socket.OnClose += HandleDisconnect;
+                socket.Connect();
+                if (socket.ReadyState != WebSocketState.Open) throw new InvalidOperationException("The LCU WebSocket did not open.");
+                socket.Send("[5,\"OnJsonApiEvent\"]");
+                if (stopping)
+                {
+                    socket.Close();
+                    discovered.Item1.Dispose();
+                    return;
+                }
+
+                socketConnection = socket;
+                processInfo = discovered;
+                connected = true;
+                SetStatus("Connected to the local League client.");
+                OnConnected?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                if (socket != null && socket.ReadyState == WebSocketState.Open) socket.Close();
+                discovered.Item1.Dispose();
+                processInfo = null;
+                connected = false;
+                SetStatus("League is running; waiting for its local API to accept a connection.");
+                DebugLogger.Global.WriteError("Could not connect to the League local API: " + ex.Message);
+            }
         }
 
         /**
@@ -131,15 +191,31 @@ namespace Conduit
          */
         private void HandleDisconnect(object sender, CloseEventArgs args)
         {
-            // Update internal state.
-            processInfo = null;
+            Disconnect("League local API disconnected; retrying automatically.");
+        }
+
+        private void Disconnect(string message)
+        {
+            var wasConnected = connected;
             connected = false;
+            var socket = socketConnection;
             socketConnection = null;
+            var oldProcess = processInfo;
+            processInfo = null;
+            if (socket != null && socket.ReadyState == WebSocketState.Open) socket.Close();
+            if (oldProcess != null) oldProcess.Item1.Dispose();
+            SetStatus(message);
+            if (wasConnected) OnDisconnected?.Invoke();
+        }
 
-            // Notify observers.
-            OnDisconnected?.Invoke();
-
-            TryConnectOrRetry();
+        public void Stop()
+        {
+            stopping = true;
+            if (monitorTimer != null) monitorTimer.Dispose();
+            Disconnect("Mimic stopped.");
+            OnConnected = null;
+            OnDisconnected = null;
+            OnStatusChanged = null;
         }
 
         /**
