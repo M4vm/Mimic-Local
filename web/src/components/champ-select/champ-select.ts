@@ -332,13 +332,15 @@ export default class ChampSelect extends Vue {
             "runesReforged.json": "perkstyles.json"
         };
         const result = await this.$root.request("/lol-game-data/assets/v1/" + (paths[filename] || filename));
-        const rows = Array.isArray(result.content) ? result.content
-            : result.content && Array.isArray(result.content.champions) ? result.content.champions
-            : result.content && typeof result.content === "object" ? Object.keys(result.content).map(key => result.content[key]) : [];
+        const content = result.status === 200 ? result.content : null;
+        const collection = content && content.data && typeof content.data === "object" ? content.data : content;
+        const rows = Array.isArray(collection) ? collection
+            : content && Array.isArray(content.champions) ? content.champions
+            : collection && typeof collection === "object" ? Object.keys(collection).map(key => collection[key]) : [];
         const data: any = {};
         if (filename === "runesReforged.json") {
-            const trees = result.content && Array.isArray(result.content.tree) ? result.content.tree
-                : result.content && Array.isArray(result.content.styles) ? result.content.styles : [];
+            const trees = content && Array.isArray(content.tree) ? content.tree
+                : content && Array.isArray(content.styles) ? content.styles : [];
             return trees.map((tree: any) => ({
                 id: tree.id,
                 name: tree.name,
@@ -349,10 +351,12 @@ export default class ChampSelect extends Vue {
             }));
         }
         rows.forEach((entry: any) => {
-            if (entry && entry.id != null && entry.name) {
-                data[entry.alias || entry.id] = {
+            if (!entry || !entry.name) return;
+            const id = Number(entry.key != null ? entry.key : entry.id);
+            if (Number.isSafeInteger(id) && id > 0) {
+                data[entry.alias || String(entry.id)] = {
                     id: entry.alias || String(entry.id),
-                    key: String(entry.id),
+                    key: String(id),
                     name: entry.name
                 };
             }
