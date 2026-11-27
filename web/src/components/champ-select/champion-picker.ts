@@ -29,13 +29,15 @@ export default class ChampionPicker extends Vue {
     created() {
         // Observe the list of pickable and bannable champions. The list is sorted by name.
         this.$root.observe("/lol-champ-select/v1/pickable-champion-ids", result => {
-            this.pickableChampions = (result.status === 200 ? result.content : this.pickableChampions).filter((x: number) => !!this.$parent.championDetails[x]);
-            this.pickableChampions.sort((a, b) => this.$parent.championDetails[a].name.localeCompare(this.$parent.championDetails[b].name));
+            if (result.status === 200 && Array.isArray(result.content)) {
+                this.pickableChampions = result.content.filter((id: number) => typeof id === "number");
+            }
         });
 
         this.$root.observe("/lol-champ-select/v1/bannable-champion-ids", result => {
-            this.bannableChampions = (result.status === 200 ? result.content : this.bannableChampions).filter((x: number) => !!this.$parent.championDetails[x]);
-            this.bannableChampions.sort((a, b) => this.$parent.championDetails[a].name.localeCompare(this.$parent.championDetails[b].name));
+            if (result.status === 200 && Array.isArray(result.content)) {
+                this.bannableChampions = result.content.filter((id: number) => typeof id === "number");
+            }
         });
 
         this.$root.observe("/lol-lobby-team-builder/champ-select/v1/subset-champion-list", result => {
