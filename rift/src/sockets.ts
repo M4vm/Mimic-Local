@@ -195,7 +195,7 @@ export default class WebSocketManager {
      */
     private handleConduitMessage = (ws: WebSocket) => async (msg: string) => {
         try {
-            if (Buffer.byteLength(msg) > 256 * 1024) throw new Error("Message too large");
+            if (Buffer.byteLength(msg) > MAX_CONDUIT_PAYLOAD) throw new Error("Message too large");
             const parsed = JSON.parse(msg);
             if (!Array.isArray(parsed) || parsed.length < 1 || typeof parsed[0] !== "number") throw new Error("Invalid message");
             const [op, ...args] = parsed;
@@ -258,7 +258,7 @@ export default class WebSocketManager {
      */
     private handleMobileMessage = (ws: WebSocket, request: IncomingMessage) => async (msg: string) => {
         try {
-            if (Buffer.byteLength(msg) > MAX_CONDUIT_PAYLOAD) throw new Error("Message too large");
+            if (Buffer.byteLength(msg) > 256 * 1024) throw new Error("Message too large");
             const parsed = JSON.parse(msg);
             if (!Array.isArray(parsed) || parsed.length < 1 || typeof parsed[0] !== "number") throw new Error("Invalid message");
             const [op, ...args] = parsed;
