@@ -122,7 +122,7 @@ export class MdnsAdvertiser {
     constructor(private port: number) {
         this.socket.on("error", error => console.warn("[mDNS] " + error.message));
         this.socket.on("message", (packet, remote) => this.handleQuery(packet, remote));
-        this.socket.bind(MDNS_PORT, () => {
+        this.socket.bind(MDNS_PORT as any, () => {
             this.socket.setMulticastTTL(255);
             this.refreshInterfaces();
             this.announce();

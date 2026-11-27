@@ -27,7 +27,7 @@ namespace Conduit
                     + "?code=" + Uri.EscapeDataString(Persistence.GetHubCode())
                     + "&publicKey=" + Uri.EscapeDataString(CryptoHelpers.ExportPublicKey())
             );
-            socket.CustomHeaders["Origin"] = Program.HUB;
+            socket.Origin = Program.HUB;
 
             socket.OnMessage += HandleMessage;
             socket.OnClose += (sender, ev) =>

@@ -14,7 +14,7 @@ namespace Conduit
         private MenuItem leagueStatusMenuItem;
         private ConnectionManager manager;
         private AboutWindow managementWindow;
-        public LocalServerManager LocalServer { get; private set; }
+        internal LocalServerManager LocalServer { get; private set; }
         public event System.Action OnConnectedDevicesChanged;
         public System.Collections.Generic.Dictionary<string, string> ConnectedDevices
         {

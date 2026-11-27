@@ -72,12 +72,12 @@ export default class WebSocketManager {
         if (!this.isPrivatePeer(request)) return socket.destroy();
         const origin = request.headers.origin;
         const host = request.headers.host;
-        if (!origin || !host) return socket.destroy();
+        if (typeof origin !== "string" || typeof host !== "string") return socket.destroy();
         try {
             const parsedOrigin = new URL(origin);
             if (parsedOrigin.host !== host || parsedOrigin.protocol !== "http:" || !this.isAllowedHost(host)) return socket.destroy();
         } catch (_) { return socket.destroy(); }
-        const pathname = url.parse(request.url).pathname;
+        const pathname = new URL(request.url, "http://localhost").pathname;
 
         if (pathname === "/conduit") {
             this.conduitServer.handleUpgrade(request, socket, head, ws => {
@@ -245,13 +245,13 @@ export default class WebSocketManager {
             }
         });
 
-        ws.on("message", this.handleMobileMessage(ws));
+        ws.on("message", this.handleMobileMessage(ws, request));
     };
 
     /**
      * Handles a message sent by a mobile peer to Rift.
      */
-    private handleMobileMessage = (ws: WebSocket) => async (msg: string) => {
+    private handleMobileMessage = (ws: WebSocket, request: IncomingMessage) => async (msg: string) => {
         try {
             if (Buffer.byteLength(msg) > 256 * 1024) throw new Error("Message too large");
             const parsed = JSON.parse(msg);
