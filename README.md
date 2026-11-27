@@ -15,9 +15,10 @@ This fork contains the source code for Mimic Local.
 The phone interface and pairing service run on the League PC. No Mimic account or hosted Mimic service is used.
 
 1. Build the web interface: `cd web`, `yarn install`, then `yarn build`.
-2. Build the service: `cd rift`, `yarn install`, then `yarn bundle`.
-3. Start Conduit. It starts the local service automatically, then shows its status and LAN address in Settings.
-4. Start League, then scan the QR code from a phone connected to the same local network. Approve the device on the PC when prompted.
+2. Install the local service dependencies: `cd rift`, then `yarn install`.
+3. Build Conduit in Visual Studio. Its build automatically bundles Rift so the running service uses the latest WebSocket code.
+4. Start Conduit. It starts the local service automatically, then shows its status and LAN address in Settings.
+5. Start League, then scan the QR code from a phone connected to the same local network. Approve the device on the PC when prompted.
 
 The service tries port `3000` first and selects the next available port if needed. Set `MIMIC_PORT` before starting Conduit to choose a different starting port. `MIMIC_LOCAL_ROOT` and `MIMIC_NODE` are optional install-layout overrides. The service advertises `_mimiclocal._tcp` through mDNS; Settings shows the `.local` name and detected LAN URLs. Scan the QR or use the displayed address, six digit code, and expiring pairing token. Multiple phones can connect to the same League session. League's local API password and lockfile details stay in Conduit on the PC. After dependencies are installed and the web app is built, core pairing and League controls work without internet. Champion and rune metadata is read from the running League client's local asset API; remote champion artwork is replaced with a local fallback.
 
