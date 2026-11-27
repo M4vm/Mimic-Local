@@ -196,7 +196,7 @@ export default class ChampionPicker extends Vue {
     getChampionImage(id: number) {
         if (!this.$parent.championDetails[id]) return "";
 
-        return this.$parent.getAssetImage(this.$parent.championDetails[id].squarePortraitPath || this.$parent.championDetails[id].iconPath || "") || OFFLINE_ICON;
+        return this.$parent.getChampionImage(id) || OFFLINE_ICON;
     }
 
     /**

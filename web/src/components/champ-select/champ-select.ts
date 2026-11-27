@@ -1,7 +1,7 @@
 import Vue from "vue";
 import Root, { Result } from "../root/root";
 import { Component } from "vue-property-decorator";
-import { mapBackground, Role } from "@/constants";
+import { mapBackground, Role, OFFLINE_ICON } from "@/constants";
 
 import Timer from "./timer.vue";
 import Members from "./members.vue";
@@ -104,6 +104,7 @@ export interface SkinItem {
     name: string;
     isBase: boolean;
     disabled: boolean;
+    tilePath?: string;
     ownership: {
         owned: boolean
     };
@@ -329,7 +330,8 @@ export default class ChampSelect extends Vue {
     /** Load game metadata from the locally running League client's asset API. */
     public async loadStatic(filename: string): Promise<any> {
         const paths: { [name: string]: string } = {
-            "champion.json": "champions.json",
+            // The LCU serves the champion catalog as champion-summary.json; champions.json returns 400.
+            "champion.json": "champion-summary.json",
             "summoner.json": "summoner-spells.json",
             "runesReforged.json": "perkstyles.json"
         };
@@ -366,6 +368,18 @@ export default class ChampSelect extends Vue {
             }
         });
         return { data };
+    }
+
+    /** @returns the square portrait (as a data URL) for a champion, or "" while it loads or if unknown. */
+    public getChampionImage(id: number): string {
+        const champ = this.championDetails[id];
+        if (!champ) return "";
+        return this.getAssetImage(champ.squarePortraitPath || champ.iconPath || "");
+    }
+
+    /** @returns an inline background style showing the specified local League image, with a placeholder while it loads. */
+    public assetBackground(image: string, extra = ""): string {
+        return `background-image: url(${image || OFFLINE_ICON}); background-position: center 25%; ${extra}`;
     }
 
     /** Load a League image through the PC backend; LCU credentials stay server-side. */

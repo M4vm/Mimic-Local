@@ -49,6 +49,7 @@ export default class SkinPicker extends Vue {
         const champ = this.$parent.championDetails[skin.championId];
         if (!champ) return "";
 
-        return `background-image: url(${OFFLINE_ICON});`;
+        const tile = skin.tilePath ? this.$parent.getAssetImage(skin.tilePath) : "";
+        return this.$parent.assetBackground(tile || this.$parent.getChampionImage(skin.championId));
     }
 }

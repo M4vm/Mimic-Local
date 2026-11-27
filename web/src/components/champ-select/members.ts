@@ -25,13 +25,14 @@ export default class Members extends Vue {
 
         const fade = champId === member.championPickIntent ? "opacity: 0.6;" : "";
 
-        // Show skins if everyone has picked.
-        if (this.$parent.hasEveryonePicked) {
-            return `background-image: url(${OFFLINE_ICON}); ${fade}`;
+        // Once everyone has picked, show the chosen skin where we know it (only our own skin inventory is loaded).
+        if (this.$parent.hasEveryonePicked && member.selectedSkinId) {
+            const skin = this.$parent.skins.filter(x => x.id === member.selectedSkinId)[0];
+            const tile = skin && skin.tilePath ? this.$parent.getAssetImage(skin.tilePath) : "";
+            if (tile) return this.$parent.assetBackground(tile, fade);
         }
 
-        // Else just show the champs.
-        return `background-image: url(${OFFLINE_ICON}); ${fade}`;
+        return this.$parent.assetBackground(this.$parent.getChampionImage(champId), fade);
     }
 
     /**

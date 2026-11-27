@@ -85,7 +85,7 @@ export default class Timer extends Vue {
         if (id === -1) return OFFLINE_ICON;
 
         if (!this.$parent.championDetails[id]) return "";
-        return OFFLINE_ICON;
+        return this.$parent.getChampionImage(id) || OFFLINE_ICON;
     }
 
     @Watch("state.timer")

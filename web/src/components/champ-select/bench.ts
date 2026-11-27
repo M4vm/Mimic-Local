@@ -31,7 +31,7 @@ export default class Bench extends Vue {
         const champ = this.$parent.championDetails[id];
         if (!champ) return "background-color: transparent;";
 
-        return "background-image: url(" + OFFLINE_ICON + ");";
+        return this.$parent.assetBackground(this.$parent.getChampionImage(id));
     }
 
     /**
