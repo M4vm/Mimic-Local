@@ -13,8 +13,12 @@ namespace Conduit
         private MenuItem serverStatusMenuItem;
         private MenuItem leagueStatusMenuItem;
         private ConnectionManager manager;
-        private AboutWindow managementWindow;
+        private MainWindow mainWindow;
+        private DebugWindow debugWindow;
+        private System.Windows.Threading.DispatcherTimer pairingTimer;
         internal LocalServerManager LocalServer { get; private set; }
+        internal PairingManager Pairing { get; private set; }
+        public bool IsHubConnected => manager != null && manager.IsHubConnected;
         public event System.Action OnConnectedDevicesChanged;
         public System.Collections.Generic.Dictionary<string, string> ConnectedDevices
         {
@@ -56,10 +60,8 @@ namespace Conduit
                     serverStatusMenuItem,
                     leagueStatusMenuItem,
                     codeMenuItem,
-                    new MenuItem("Settings", (sender, ev) =>
-                    {
-                        ShowManagementWindow();
-                    }),
+                    new MenuItem("Open Mimic", (sender, ev) => ShowManagementWindow()),
+                    new MenuItem("Debug", (sender, ev) => ShowDebugWindow()),
                     new MenuItem("Quit", (a, b) => Shutdown())
                 })
             };
@@ -78,6 +80,7 @@ namespace Conduit
 
             LocalServer = new LocalServerManager();
             LocalServer.OnStatusChanged += HandleLocalServerStatusChanged;
+            Pairing = new PairingManager(LocalServer);
             LocalServer.Start();
             manager = new ConnectionManager(this);
             manager.OnLeagueStatusChanged += HandleLeagueStatusChanged;
@@ -91,18 +94,43 @@ namespace Conduit
         protected override void OnStartup(System.Windows.StartupEventArgs e)
         {
             base.OnStartup(e);
+
+            // Keep the pairing token (and so the QR code) valid; it is only renewed shortly before expiry.
+            pairingTimer = new System.Windows.Threading.DispatcherTimer { Interval = System.TimeSpan.FromSeconds(5) };
+            pairingTimer.Tick += (sender, args) => RefreshPairing();
+            pairingTimer.Start();
+
             ShowManagementWindow();
+        }
+
+        public async void RefreshPairing()
+        {
+            try { await Pairing.RefreshAsync(); }
+            catch (System.Exception ex) { DebugLogger.Global.WriteError("Pairing refresh failed: " + ex.Message); }
         }
 
         public void ShowManagementWindow()
         {
-            if (managementWindow == null)
+            if (mainWindow == null)
             {
-                managementWindow = new AboutWindow();
-                managementWindow.Closed += (sender, args) => managementWindow = null;
+                mainWindow = new MainWindow();
+                mainWindow.Closed += (sender, args) => mainWindow = null;
             }
-            if (!managementWindow.IsVisible) managementWindow.Show();
-            managementWindow.Activate();
+            if (!mainWindow.IsVisible) mainWindow.Show();
+            if (mainWindow.WindowState == System.Windows.WindowState.Minimized) mainWindow.WindowState = System.Windows.WindowState.Normal;
+            mainWindow.Activate();
+        }
+
+        public void ShowDebugWindow()
+        {
+            if (debugWindow == null)
+            {
+                debugWindow = new DebugWindow();
+                debugWindow.Closed += (sender, args) => debugWindow = null;
+            }
+            if (!debugWindow.IsVisible) debugWindow.Show();
+            if (debugWindow.WindowState == System.Windows.WindowState.Minimized) debugWindow.WindowState = System.Windows.WindowState.Normal;
+            debugWindow.Activate();
         }
 
         private void HandleDeviceChanged(string peer, string name, bool connected)
@@ -153,6 +181,7 @@ namespace Conduit
         protected override void OnExit(System.Windows.ExitEventArgs e)
         {
             Persistence.OnHubCodeChanged -= UpdateCodeMenuItemText;
+            if (pairingTimer != null) pairingTimer.Stop();
             if (manager != null) manager.Stop();
             if (LocalServer != null) LocalServer.Stop();
             icon.Visible = false;

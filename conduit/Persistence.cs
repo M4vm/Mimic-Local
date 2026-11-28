@@ -92,6 +92,26 @@ namespace Conduit
             }
         }
 
+        /** Returns how many devices have been approved and are remembered. */
+        public static int GetApprovedDeviceCount()
+        {
+            try
+            {
+                if (!File.Exists(DEVICES_PATH)) return 0;
+                return File.ReadAllLines(DEVICES_PATH).Where(x => !String.IsNullOrWhiteSpace(x)).Distinct().Count();
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        /** Forgets every approved device, so each phone has to be approved again on its next connection. */
+        public static void ForgetApprovedDevices()
+        {
+            if (File.Exists(DEVICES_PATH)) File.Delete(DEVICES_PATH);
+        }
+
         /**
          * Checks if conduit is configured to launch at startup.
          */

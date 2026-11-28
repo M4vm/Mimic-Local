@@ -9,9 +9,13 @@ namespace Conduit
 
         private StreamWriter writer;
 
+        /** Full path of the log file, shown and tailed by the debug window. */
+        public string FilePath { get; }
+
         public DebugLogger(string fileName)
         {
-            writer = new StreamWriter(Path.Combine(Persistence.DATA_DIRECTORY, fileName), true);
+            FilePath = Path.Combine(Persistence.DATA_DIRECTORY, fileName);
+            writer = new StreamWriter(FilePath, true);
             writer.AutoFlush = true;
             writer.WriteLine($"\n\n\n --- {DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss")} --- ");
             writer.WriteLine($"Started logging to {fileName}...");

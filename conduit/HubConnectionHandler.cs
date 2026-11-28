@@ -14,6 +14,7 @@ namespace Conduit
         private Dictionary<string, MobileConnectionHandler> connections = new Dictionary<string, MobileConnectionHandler>();
 
         public event Action OnClose;
+        public bool IsOpen => !hasClosed && socket != null && socket.ReadyState == WebSocketState.Open;
         public event Action<string, string, bool> OnDeviceChanged;
         private bool hasClosed = false;
 

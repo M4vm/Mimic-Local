@@ -28,6 +28,8 @@ namespace Conduit
         public string Status { get; private set; } = "Starting";
         public int Port { get; private set; } = Program.DEFAULT_PORT;
         public string Error { get; private set; }
+        /** True when the user pressed Stop; false when the service is stopped because it failed or crashed. */
+        public bool IsStoppedByUser => manuallyStopped;
         public string MdnsHost
         {
             get
@@ -138,6 +140,11 @@ namespace Conduit
             {
                 Status = "Stopped";
                 NotifyChanged();
+            }
+            else
+            {
+                // Keep the service's normal output (connections, pairing) in the log the debug window shows.
+                DebugLogger.Global.WriteMessage("Local server: " + e.Data);
             }
         }
 
