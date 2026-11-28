@@ -22,7 +22,8 @@
                         <span class="info">{{ lobbySubtitle }}</span>
                     </div>
 
-                    <highlightable><i @click="leaveLobby()" class="ion-android-close"></i></highlightable>
+                    <!-- Stays above the queue overlay, so the lobby can be left while searching. -->
+                    <highlightable class="leave-wrapper"><span @click="leaveLobby()" class="leave">Leave</span></highlightable>
                 </div>
 
                 <transition-group enter-active-class="slideInLeft" leave-active-class="slideOutRight">
@@ -45,12 +46,16 @@
                 </a>
             </div>
 
+            <!-- Stays above the queue overlay, so the search can be cancelled while searching. -->
             <div class="bottom">
+                <lcu-button v-if="isSearching" class="queue-button" @click="cancelMatchmaking()">Cancel Search</lcu-button>
+
                 <!-- We can join matchmaking if we can start, and we are the owner -->
-                <lcu-button class="queue-button" @click="joinMatchmaking()" :disabled="!(state.canStartActivity && queueDodgeTime === -1 && state.localMember.isLeader)">
+                <lcu-button v-else class="queue-button" @click="joinMatchmaking()" :disabled="!(state.canStartActivity && queueDodgeTime === -1 && state.localMember.isLeader)">
                     <template v-if="queueDodgeTime === -1">Find Match</template>
                     <template v-else>Blocked {{ formatSeconds(queueDodgeTime) }}</template>
                 </lcu-button>
+
             </div>
         </div>
 
@@ -145,6 +150,25 @@
         .close:active
             opacity 0.7
 
+        .leave-wrapper
+            position relative
+            z-index 101 // above .queue-overlay
+
+        .leave
+            display block
+            margin-right 10px
+            padding 18px 40px
+            border 2px solid #c8aa6e
+            background-color rgba(30, 35, 40, 0.8)
+            color #f0e6d3
+            font-family "LoL Display Bold", serif
+            font-size 46px
+            text-transform uppercase
+            letter-spacing 0.075em
+
+            &:active
+                opacity 0.7
+
         i
             margin-right 20px
             font-size 80px
@@ -169,6 +193,10 @@
             padding-top 2px
             font-size 40px
             margin-right 10px
+
+    .bottom
+        position relative
+        z-index 101 // above .queue-overlay
 
     .queue-button
         margin 10px

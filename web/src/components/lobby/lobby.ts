@@ -259,6 +259,20 @@ export default class Lobby extends Vue {
     }
 
     /**
+     * @returns whether the party is currently searching for a match
+     */
+    get isSearching(): boolean {
+        return !!(this.matchmakingState && this.matchmakingState.isCurrentlyInQueue);
+    }
+
+    /**
+     * Stops searching for a match. The party stays together in the lobby.
+     */
+    cancelMatchmaking() {
+        this.$root.request("/lol-lobby/v2/lobby/matchmaking/search", "DELETE");
+    }
+
+    /**
      * Formats the provided number of seconds into a XX:YY format.
      */
     formatSeconds(secs: number) {
