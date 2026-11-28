@@ -1,6 +1,4 @@
-![Mimic Logo](assets/mimic-local-logo.png)
-
-# Mimic Local
+![Mimic Logo](assets/mimic-local-logo-small.png)
 
 Control your League of Legends client from your phone: create lobbies, queue, accept matches and go through champion select without sitting at your PC.
 
