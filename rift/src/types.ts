@@ -2,6 +2,9 @@
 declare module "http" {
     class IncomingMessage {
         code: string;
+
+        // Reconnect token the phone authenticated with, if any.
+        session: string | null;
     }
 
     // ws refers to this interface but newer node functions don't have it.
@@ -38,5 +41,8 @@ export const enum RiftOpcode {
     RECEIVE = 8,
 
     // Conduit requests a connected mobile peer to be disconnected.
-    DISCONNECT = 9
+    DISCONNECT = 9,
+
+    // Rift gives an approved phone a reconnect token, so a page reload does not need a new QR scan.
+    SESSION = 10
 }

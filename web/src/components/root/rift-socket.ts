@@ -13,6 +13,7 @@ export default class RiftSocket {
     public onopen: () => void;
     public onmessage: (msg: MessageEvent) => void;
     public onclose: () => void;
+    public onsession: (token: string) => void = () => {};
     public readyState = WebSocket.CONNECTING;
 
     // State for UI
@@ -22,12 +23,22 @@ export default class RiftSocket {
 
     private secret: Uint8Array;
 
-    constructor(private code: string, private pairingToken: string) {
+    /**
+     * Connects with either the pairing token from a QR code, or the reconnect token
+     * the local service gave this phone after the PC approved it.
+     */
+    constructor(private code: string, credentials: { pair?: string, session?: string }) {
         const wsProtocol = location.protocol === "https:" ? "wss:" : "ws:";
-        this.socket = new WebSocket(wsProtocol + "//" + location.host + "/mobile?code=" + encodeURIComponent(code) + "&pair=" + encodeURIComponent(pairingToken));
+        const auth = credentials.pair ? "&pair=" + encodeURIComponent(credentials.pair) : "&session=" + encodeURIComponent(credentials.session || "");
+        this.socket = new WebSocket(wsProtocol + "//" + location.host + "/mobile?code=" + encodeURIComponent(code) + auth);
         this.socket.onopen = this.handleOpen;
         this.socket.onmessage = this.handleMessage;
         this.socket.onclose = this.handleClose;
+    }
+
+    /** Closes the connection. */
+    public close() {
+        this.socket.close();
     }
 
     /**
@@ -63,6 +74,8 @@ export default class RiftSocket {
 
                 this.state = RiftSocketState.HANDSHAKING;
                 this.sendIdentity(pubkey);
+            } else if (op === RiftOpcode.SESSION) {
+                if (typeof data[0] === "string") this.onsession(data[0]);
             } else if (op === RiftOpcode.RECEIVE) {
                 this.handleMobileMessage(data[0]);
             }
@@ -194,7 +207,10 @@ const enum RiftOpcode {
     SEND = 6,
 
     // Connected conduit sent a message to us.
-    RECEIVE = 8
+    RECEIVE = 8,
+
+    // Local service sends a reconnect token after the PC approved this phone.
+    SESSION = 10
 }
 
 export const enum MobileOpcode {

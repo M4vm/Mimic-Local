@@ -8,10 +8,14 @@ import { IncomingMessage } from "http";
 import { URL } from "url";
 import { RiftOpcode } from "./types";
 import * as pairing from "./pairing";
+import * as sessions from "./sessions";
 import * as os from "os";
 
 const MAX_CONDUIT_PAYLOAD = 8 * 1024 * 1024;
 const MAX_MOBILE_PAYLOAD = 1024 * 1024;
+
+// MobileOpcode.SECRET_RESPONSE: Conduit's plain [2, approved] answer to a phone's handshake.
+const MOBILE_SECRET_RESPONSE = 2;
 
 /**
  * Represents a single mobile connection to a specific Conduit instance. The
@@ -21,6 +25,12 @@ const MAX_MOBILE_PAYLOAD = 1024 * 1024;
 interface MobileConnection {
     uuid: string;
     socket: WebSocket;
+
+    // The reconnect token this phone holds, or null if it used a QR pairing token and is not approved yet.
+    session: string | null;
+
+    // The Conduit code the phone connected to.
+    code: string;
 }
 
 /**
@@ -122,7 +132,18 @@ export default class WebSocketManager {
             const requestUrl = new URL("http://localhost" + info.req.url!);
             const code = requestUrl.searchParams.get("code") || "";
             const token = requestUrl.searchParams.get("pair") || "";
-            if (!/^\d{6}$/.test(code) || !pairing.validate(code, token)) return cb(false, 401, "Pairing required");
+            const session = requestUrl.searchParams.get("session") || "";
+            if (!/^\d{6}$/.test(code)) return cb(false, 401, "Pairing required");
+
+            // A fresh QR pairing token, or a reconnect token from an earlier approved connection.
+            if (token && pairing.validate(code, token)) {
+                info.req.session = null;
+            } else if (session && sessions.validate(code, session)) {
+                info.req.session = session;
+            } else {
+                return cb(false, 401, "Pairing required");
+            }
+
             info.req.code = code;
             cb(true);
         } catch (_) { cb(false, 400, "Invalid request"); }
@@ -208,6 +229,19 @@ export default class WebSocketManager {
                 // peer. Don't be too harsh and just ignore the message instead of immediately disconnecting.
                 if (!entry) return;
 
+                // Conduit's approval answer is the one unencrypted reply. An approved phone gets a
+                // reconnect token so reloading the page does not need a new QR scan; a denied one
+                // loses the token it came with.
+                if (Array.isArray(message) && message[0] === MOBILE_SECRET_RESPONSE) {
+                    if (message[1] === true && !entry.session) {
+                        entry.session = sessions.issue(entry.code);
+                        entry.socket.send(JSON.stringify([RiftOpcode.SESSION, entry.session]));
+                    } else if (message[1] !== true && entry.session) {
+                        sessions.revoke(entry.session);
+                        entry.session = null;
+                    }
+                }
+
                 entry.socket.send(JSON.stringify([RiftOpcode.RECEIVE, message]));
             } else if (op === RiftOpcode.DISCONNECT) {
                 const peer = args[0];
@@ -285,8 +319,9 @@ export default class WebSocketManager {
                 let conns = this.conduitToMobileMap.get(conduit);
                 if (!conns) this.conduitToMobileMap.set(conduit, conns = []);
 
-                conns.push({ socket: ws, uuid: connectionID });
-                this.mobileToConduitMap.set(ws, { socket: conduit, uuid: connectionID });
+                const connection: MobileConnection = { socket: ws, uuid: connectionID, session: request.session, code };
+                conns.push(connection);
+                this.mobileToConduitMap.set(ws, { ...connection, socket: conduit });
                 console.log("[+] Peer connected to " + code + " as " + connectionID);
 
                 // Send the public key to client, inform conduit of new connection.

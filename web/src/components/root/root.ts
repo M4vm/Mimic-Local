@@ -8,7 +8,8 @@ import ReadyCheck from "../ready-check/ready-check.vue";
 import ChampSelect from "../champ-select/champ-select.vue";
 import Invites from "../invites/invites.vue";
 import Version from "../../util/version";
-import RiftSocket, { MobileOpcode } from "./rift-socket";
+import RiftSocket, { MobileOpcode, RiftSocketState } from "./rift-socket";
+import { getSavedSession, saveSession, clearSession } from "@/util/device";
 
 // Represents a result from the LCU api.
 export interface Result {
@@ -40,6 +41,11 @@ export default class Root extends Vue {
     notifications: string[] = [];
 
     connecting = false;
+
+    // Automatic reconnects after a dropped connection, e.g. when the phone locked or the browser was in the background.
+    private reconnectCode: string | null = null;
+    private reconnectAttempts = 0;
+    private reconnectTimer: any = null;
 
     idCounter = 0;
     observers: { matcher: RegExp, handler: (res: Result) => void }[] = [];
@@ -91,6 +97,11 @@ export default class Root extends Vue {
     }
 
     mounted() {
+        // Phones drop the connection while the browser is in the background; pick it up again on return.
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible" && !this.socket && this.reconnectCode) this.scheduleReconnect(true);
+        });
+
         setTimeout(() => {
             // Check if this device has a notch (currently only iPhone X+) and is running
             // standalone. If yes, add a class to the body for others to react on.
@@ -215,34 +226,121 @@ export default class Root extends Vue {
     /**
      * Automatically (re)connects to the websocket.
      */
-    private connect(code: string, pairingToken: string) {
+    private connect(code: string, pairingToken: string, retrying = false) {
+        this.cancelReconnect();
+        if (!retrying) this.reconnectAttempts = 0;
+        if (this.socket) {
+            const old = this.socket;
+            this.socket = null;
+            old.close();
+        }
+
+        // A QR pairing token wins; otherwise use the reconnect token saved after this phone was approved.
+        const session = pairingToken ? null : getSavedSession(code);
+        if (!pairingToken && !session) {
+            this.showNotification("Scan the QR code in Mimic on your PC to connect this phone.");
+            return;
+        }
+
         this.connecting = true;
 
         try {
-            this.socket = new RiftSocket(code, pairingToken);
+            const socket = new RiftSocket(code, pairingToken ? { pair: pairingToken } : { session: session! });
+            this.socket = socket;
 
-            this.socket.onopen = () => {
+            socket.onsession = token => saveSession(code, token);
+
+            socket.onopen = () => {
                 this.connected = true;
                 this.connecting = false;
-                this.socket!.send("[" + MobileOpcode.VERSION + "]");
+                this.reconnectCode = code;
+                this.reconnectAttempts = 0;
+                socket.send("[" + MobileOpcode.VERSION + "]");
             };
 
-            this.socket.onmessage = this.handleWebsocketMessage;
+            socket.onmessage = this.handleWebsocketMessage;
 
-            this.socket.onclose = () => {
-                if (this.connecting) {
-                    this.showNotification("The connection closed unexpectedly. Check your connection?");
-                    this.socket = null;
+            socket.onclose = () => {
+                if (this.socket !== socket) return; // cancelled or replaced by a newer connection
+
+                const wasConnecting = this.connecting;
+                this.connecting = false;
+                this.connected = false;
+
+                // The PC refused this phone, so the saved token is useless and a new QR scan is needed.
+                // Keep the socket so the "Connection Denied" screen stays up.
+                if (socket.state === RiftSocketState.FAILED_DESKTOP_DENY) {
+                    clearSession();
+                    this.reconnectCode = null;
                     return;
                 }
 
-                this.connected = false;
                 this.socket = null;
-                this.showNotification("Connection to host closed.");
+
+                // Retrying after a dropped connection: keep trying quietly for a while.
+                if (retrying && wasConnecting) {
+                    this.scheduleReconnect(false);
+                    return;
+                }
+
+                if (wasConnecting) {
+                    this.showNotification(session
+                        ? "Couldn't reconnect to Mimic. Check that it is running, or scan the QR code again."
+                        : "Couldn't connect. The QR code may have expired, so scan the current one.");
+                    return;
+                }
+
+                // Lost an established connection: reconnect with the saved token.
+                if (getSavedSession(code)) {
+                    this.reconnectCode = code;
+                    this.scheduleReconnect(false);
+                } else {
+                    this.showNotification("Connection to host closed.");
+                }
             };
         } catch (e) {
+            this.connecting = false;
             this.showNotification("Unexpected error.");
         }
+    }
+
+    /**
+     * Reconnects with the saved token after a dropped connection. Waits while the page is hidden
+     * (the visibilitychange handler resumes it) and backs off so a stopped PC is not hammered.
+     */
+    private scheduleReconnect(immediately: boolean) {
+        const code = this.reconnectCode;
+        if (!code || this.socket || this.reconnectTimer) return;
+        if (document.visibilityState !== "visible") return;
+
+        if (this.reconnectAttempts >= 5) {
+            this.reconnectCode = null;
+            this.reconnectAttempts = 0;
+            this.showNotification("Lost the connection to Mimic. Press Connect to try again.");
+            return;
+        }
+
+        const delay = immediately ? 0 : Math.min(1000 * Math.pow(2, this.reconnectAttempts), 8000);
+        this.reconnectAttempts++;
+        this.reconnectTimer = setTimeout(() => {
+            this.reconnectTimer = null;
+            if (!this.socket) this.connect(code, "", true);
+        }, delay);
+    }
+
+    private cancelReconnect() {
+        if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+    }
+
+    /** Stops the current connection attempt, e.g. from the Cancel button. */
+    public cancelConnection() {
+        this.cancelReconnect();
+        this.reconnectCode = null;
+        const socket = this.socket;
+        this.socket = null;
+        this.connecting = false;
+        if (socket) socket.close();
     }
 
     /**

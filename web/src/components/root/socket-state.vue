@@ -7,8 +7,9 @@
                 opening the local Mimic window on your computer. Your phone must be on the same local network.</p>
 
             <code-entry class="code" v-model="code"></code-entry>
-            <input class="pairing-token" v-model="pairingToken" placeholder="Temporary pairing token from the QR code">
-            <lcu-button class="button" :disabled="code.length !== 6 || pairingToken.length !== 64" @click="connect">Connect!</lcu-button>
+            <input v-if="!hasSavedSession" class="pairing-token" v-model="pairingToken" placeholder="Temporary pairing token from the QR code">
+            <p v-else class="hint">This phone is already approved, so it reconnects without a QR code.</p>
+            <lcu-button class="button" :disabled="!canConnect" @click="connect">Connect!</lcu-button>
         </template>
 
         <!-- Failed getting a public key. Either the computer is offline or the code is incorrect. -->
@@ -65,6 +66,7 @@
     import RiftSocket, { RiftSocketState } from "./rift-socket";
     import CodeEntry from "./code-entry.vue";
     import { Component, Prop, Vue } from "vue-property-decorator";
+    import { getSavedSession } from "@/util/device";
 
     let didFirstMount = false;
 
@@ -87,7 +89,13 @@
                 const params = new URLSearchParams(location.search);
                 const code = params.get("code");
                 const token = params.get("pair");
-                if (!code || !token) return;
+
+                // A reload or a home screen launch has no QR token in the URL; reconnect with the
+                // saved token if this phone was approved before.
+                if (!code || !token) {
+                    if (this.hasSavedSession) this.connect();
+                    return;
+                }
 
                 // Clear the code from the URL in case the user ends up adding it to the homescreen.
                 // The code gets saved anyway and this saves us the inconvenience of the user linking it to
@@ -98,6 +106,14 @@
                 this.pairingToken = token;
                 this.connect();
             }
+        }
+
+        get hasSavedSession() {
+            return this.code.length === 6 && !!getSavedSession(this.code);
+        }
+
+        get canConnect() {
+            return this.code.length === 6 && (this.pairingToken.length === 64 || this.hasSavedSession);
         }
 
         connect() {

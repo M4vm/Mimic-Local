@@ -5,7 +5,7 @@
             <socket-state
                     :socket="socket"
                     @connect="connect"
-                    @reset="socket = null"
+                    @reset="cancelConnection()"
             ></socket-state>
         </div>
 

@@ -62,3 +62,28 @@ export function getDeviceID(): string {
 
     return uuid;
 }
+
+const SESSION_KEY = "conduitSession";
+
+/**
+ * Reconnect token the local Mimic service gave this phone after the PC approved it, so a
+ * page reload can reconnect without scanning a new QR code. Null if there is none for the code.
+ */
+export function getSavedSession(code: string): string | null {
+    try {
+        const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+        return saved && saved.code === code && typeof saved.token === "string" ? saved.token : null;
+    } catch (_) {
+        return null;
+    }
+}
+
+/** Remembers the reconnect token for the specified Conduit code. */
+export function saveSession(code: string, token: string) {
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify({ code, token })); } catch (_) { /* private mode */ }
+}
+
+/** Forgets the saved reconnect token, so the next connection needs a QR scan. */
+export function clearSession() {
+    try { localStorage.removeItem(SESSION_KEY); } catch (_) { /* private mode */ }
+}
