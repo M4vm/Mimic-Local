@@ -28,7 +28,7 @@ namespace Conduit
         {
             InitializeComponent();
             StartOnStartupCheckbox.IsChecked = Persistence.LaunchesAtStartup();
-            VersionText.Text = Program.APP_NAME + " " + Program.VERSION;
+            VersionText.Text = "Mimic Local " + Program.VERSION;
             LogPathText.Text = DebugLogger.Global.FilePath;
 
             refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -115,20 +115,20 @@ namespace Conduit
             var app = CurrentApp;
             var devices = app.ConnectedDevices;
             var approved = Persistence.GetApprovedDeviceCount();
-            ApprovedDevicesText.Text = approved == 1 ? "1 approved device is remembered on this PC."
-                : approved + " approved devices are remembered on this PC.";
+            ApprovedDevicesText.Text = approved == 1 ? "1 approved device remembered on this PC"
+                : approved + " approved devices remembered on this PC";
 
             var hash = String.Join("|", devices.Select(x => x.Key + "=" + x.Value)).GetHashCode();
             if (hash == renderedDeviceHash && ConnectedDevicesPanel.Children.Count > 0) return;
             renderedDeviceHash = hash;
 
-            DevicesHeader.Text = "CONNECTED DEVICES (" + devices.Count + ")";
+            DevicesCount.Text = devices.Count.ToString();
             ConnectedDevicesPanel.Children.Clear();
             if (devices.Count == 0)
             {
                 ConnectedDevicesPanel.Children.Add(new TextBlock
                 {
-                    Text = "No phones are connected.",
+                    Text = "No phones connected",
                     Style = (Style)FindResource("Body"),
                     Foreground = (Brush)FindResource("MutedBrush")
                 });
@@ -137,20 +137,28 @@ namespace Conduit
 
             foreach (var device in devices)
             {
-                var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-                var disconnect = new Button { Content = "Disconnect", Tag = device.Key, Style = (Style)FindResource("SmallButton") };
-                disconnect.Click += (sender, args) => app.DisconnectDevice((string)((Button)sender).Tag);
-                DockPanel.SetDock(disconnect, Dock.Right);
-                row.Children.Add(disconnect);
-                row.Children.Add(new System.Windows.Shapes.Ellipse { Style = (Style)FindResource("Dot"), Fill = (Brush)FindResource("GreenBrush"), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
-                row.Children.Add(new TextBlock
+                // Same dot column as the status rows; one row height for every phone.
+                var row = new Grid { MinHeight = 36 };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = (GridLength)FindResource("DotColumn") });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var dot = new System.Windows.Shapes.Ellipse { Style = (Style)FindResource("Dot"), Fill = (Brush)FindResource("GreenBrush"), Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
+                var name = new TextBlock
                 {
                     Text = device.Value,
                     Style = (Style)FindResource("Body"),
                     VerticalAlignment = VerticalAlignment.Center,
                     TextWrapping = TextWrapping.NoWrap,
                     TextTrimming = TextTrimming.CharacterEllipsis
-                });
+                };
+                var disconnect = new Button { Content = "Disconnect", Tag = device.Key, Style = (Style)FindResource("SmallButton"), Margin = new Thickness(12, 0, 0, 0) };
+                disconnect.Click += (sender, args) => app.DisconnectDevice((string)((Button)sender).Tag);
+                Grid.SetColumn(name, 1);
+                Grid.SetColumn(disconnect, 2);
+                row.Children.Add(dot);
+                row.Children.Add(name);
+                row.Children.Add(disconnect);
                 ConnectedDevicesPanel.Children.Add(row);
             }
         }

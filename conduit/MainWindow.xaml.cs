@@ -71,6 +71,9 @@ namespace Conduit
             StatusDot.Fill = (Brush)FindResource(running ? "GreenBrush" : starting ? "AmberBrush" : "RedBrush");
             StartServerButton.IsEnabled = !running && !starting;
             StopServerButton.IsEnabled = running || starting;
+            // Gold marks the one button you can press right now; the other stays a quiet surface.
+            StartServerButton.Style = (Style)FindResource(StartServerButton.IsEnabled ? "PrimaryButton" : "SecondaryButton");
+            StopServerButton.Style = (Style)FindResource(StopServerButton.IsEnabled ? "PrimaryButton" : "SecondaryButton");
 
             var details = running ? CurrentApp.Pairing.Current : null;
             if (details != null && details.Url != null)
@@ -82,19 +85,19 @@ namespace Conduit
             renderedQr = null;
             ConnectionQR.Source = null;
             if (starting)
-                ShowPlaceholder("", "Starting…", "This only takes a few seconds.");
+                ShowPlaceholder("", "Starting", "This takes a few seconds");
             else if (!running && !server.IsStoppedByUser)
-                ShowPlaceholder("", "Couldn't start the server", "Retrying automatically. Open Debug for details.");
+                ShowPlaceholder("", "Couldn't start the server", "Retrying automatically, Debug has the details");
             else if (!running)
-                ShowPlaceholder("", "Server is stopped", "Press Start to run Mimic.");
+                ShowPlaceholder("", "Server is stopped", "Press Start to run Mimic");
             else if (String.IsNullOrEmpty(Persistence.GetHubCode()))
-                ShowPlaceholder("", "Waiting for League", "Open League of Legends to get your QR code.");
+                ShowPlaceholder("", "Waiting for League", "Open League of Legends to get your QR code");
             else if (details != null)
-                ShowPlaceholder("", "No network connection", "Connect this PC to Wi-Fi or Ethernet.");
+                ShowPlaceholder("", "No network connection", "Connect this PC to Wi-Fi or Ethernet");
             else if (CurrentApp.Pairing.LastError != null)
-                ShowPlaceholder("", "Couldn't create a QR code", "Retrying… open Debug for details.");
+                ShowPlaceholder("", "Couldn't create a QR code", "Retrying automatically, Debug has the details");
             else
-                ShowPlaceholder("", "Preparing QR code…", "");
+                ShowPlaceholder("", "Preparing the QR code", "");
         }
 
         private void ShowQr(string url)
