@@ -1,57 +1,98 @@
 ![Mimic Logo](assets/mimic-logo.png?raw=true)
 
-# :satellite: Mimic
-The new League client. Except it's on your phone. Changed so its fully local.
+# Mimic Local
 
-Mimic is a different UI for the lol client that renders on your phone as a webpage instead of an application on your computer. It allows you to go through the game setup flow (from lobby until the end of champ select) from the safety of your toilet.
+Control your League of Legends client from your phone: create lobbies, queue, accept matches and go through champion select without sitting at your PC.
 
-This is a fork of Mimic.
+Everything runs on your own PC and Wi-Fi. There is no account and no cloud service, and your League login never leaves the PC. This is a fork of [Mimic](https://github.com/molenzwiebel/Mimic), changed to run fully locally.
 
-## Running Mimic on your LAN
+## What you can do from your phone
 
-The phone interface and pairing service run on your PC. No Mimic account or hosted Mimic service is used.
+- **Lobby:** create a lobby (Swiftplay, Draft Pick, Ranked Solo/Duo, Ranked Flex, Ranked 5s, ARAM, ARAM: Mayhem), pick roles, invite friends, and start or cancel queue
+- **Invites and ready check:** accept or decline lobby invites and the ready check
+- **Champion select:** search, hover, pick and ban champions, choose and edit rune pages, pick summoner spells and skins, and reroll or swap from the ARAM bench
 
-### Requirements
+## Requirements
 
-- Windows 10 or 11.
-- Visual Studio 2022 with the .NET desktop development workload and .NET Framework 4.6.1 targeting pack.
-- Node.js and Yarn Classic (1.x). Install the web and Rift dependencies before building.
-- League of Legends installed on the PC.
+- Windows 10 or 11 with League of Legends installed
+- [Node.js](https://nodejs.org) (tested with 24) and [Yarn 1.x](https://classic.yarnpkg.com)
+- Visual Studio 2022 with the **.NET desktop development** workload and the **.NET Framework 4.6.1** targeting pack
 
-### Build and start
+## Setup
 
-1. Build the web interface: `cd web`, `yarn install`, then `yarn build`.
-2. Install Rift's dependencies: `cd rift`, then `yarn install`.
-3. Open `conduit/Conduit.sln` in Visual Studio and build the Release configuration. The Conduit project runs `yarn bundle` for Rift as part of the build, so its WebSocket size limits and relay code stay in sync with source.
-4. Run `conduit/bin/Release/Conduit.exe`. Conduit starts the local service and opens the Server Management window.
-5. Start League. Scan the QR code from a phone on the same private network, or open the displayed LAN URL. Approve each new device on the PC.
+1. Build the phone interface. The `NODE_OPTIONS` line is needed on Node 17 and newer:
 
-The server tries port `3000` first and selects another available port if needed. Its management window shows server and LCU status, the LAN address, QR code, pairing details, and connected devices. The QR code includes a temporary pairing token that expires after ten minutes. Multiple approved phones can use the same League session. Conduit keeps League credentials on the PC; the browser and phones never receive the lockfile or LCU password.
+   ```powershell
+   cd web
+   yarn install
+   $env:NODE_OPTIONS = "--openssl-legacy-provider"
+   yarn build
+   ```
 
-The local service advertises `_mimiclocal._tcp` through mDNS. If discovery is unavailable, use the displayed LAN IP and port. `MIMIC_PORT` selects the starting port; `MIMIC_LOCAL_ROOT` and `MIMIC_NODE` are optional install-layout overrides. After dependencies are installed and the web assets are built, LAN pairing and League controls do not require internet access.
+2. Install the local server's dependencies:
 
-Champion, summoner spell, and rune metadata is loaded from the running League client's local asset API. Champion and summoner spell images are fetched through Conduit and cached on the PC under `%LOCALAPPDATA%\Mimic\AssetCache`; no Mimic or CDN image server is required. Champion search uses the local champion catalog and respects the LCU pickable/bannable lists when they are available.
+   ```powershell
+   cd ..\rift
+   yarn install
+   ```
 
-### Troubleshooting
+3. Open `conduit\Conduit.sln` in Visual Studio and build the **Release** configuration. This also compiles the local server.
 
-- If the page does not load, confirm the management window says **Server status: Running**, then use its current LAN URL. Allow Mimic through Windows Firewall on the Private network profile if prompted.
-- If League shows as detected but the LCU is not connected, make sure Conduit and League run at the same privilege level and allow a few seconds for automatic reconnection.
-- If a phone reports **Connection to host closed** when champion select opens, check that the Conduit build completed successfully and restart the local service from the management window. Visual Studio builds now regenerate Rift's bundle; older manually started services may still be using a stale bundle.
-- If a phone reports **The connection closed unexpectedly** during pairing, scan the current QR code again after restarting the service. Pairing tokens belong to the running service and are refreshed by Conduit after a restart.
-- If the page was already open during a web rebuild, reload it so the browser's service worker can pick up the new bundle.
+4. Run `conduit\bin\Release\Conduit.exe`.
 
-Conduit opens a desktop management window on startup with server controls, the LAN address and QR, League/LCU status, connected-device controls, and troubleshooting guidance.
+## Connecting your phone
 
-## Developing Mimic
+1. Start Mimic (`Conduit.exe`) and League of Legends.
+2. Scan the QR code in the Mimic window with your phone's camera. The phone must be on the same Wi-Fi as the PC.
+3. Approve the phone on the PC. Approved phones are remembered.
 
-Mimic is composed of three different components: **web**, **conduit** and **rift**. Please read the appropriate READMEs in the subdirectories for information on how to develop for the platform.
+The QR code renews itself every 10 minutes, and phones that are already connected stay connected. Several phones can control the same League client at once.
 
-- [**Web**](/web) is the user interface presented to users. It uses Vue with Typescript and handles the actual controlling of the client.
+## The Mimic app
 
-- [**Conduit**](/conduit) is the Windows application that discovers the local League client and starts the LAN service. It is written in C# and uses WebSockets to connect to the LCU and mobile clients.
+- **Main window:** server status, the QR code, Start/Stop, and a Debug button. Closing it quits Mimic.
+- **Debug window:** status of the server, League and the phone connection, the addresses phones can use, connected and approved devices, a live log, and settings like launching with Windows.
+- **Tray icon:** reopen the main or debug window, or quit.
 
-- [**Local service**](/rift) is a Node/Express application that serves the web interface and relays `Web <-> Conduit` connections on the LAN.
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| The page won't load on the phone | Make sure the phone is on the same Wi-Fi as the PC and not on a guest network. Allow Node.js through Windows Firewall for private networks. You can also type the phone address from the Debug window into the browser. |
+| Stuck on "Waiting for League" | Open League and wait for the client. If League runs as administrator, run Mimic as administrator too. |
+| "Couldn't start the server" | Check that steps 1 to 3 of the setup finished and Node.js is installed. The log in the Debug window shows the exact error. |
+| The phone shows an old version after a rebuild | Reload the page, sometimes twice, because the browser caches the app. |
+| "The connection closed unexpectedly" while pairing | The QR link expired or the server restarted. Scan the current QR code again. |
+
+## Configuration
+
+Optional environment variables, set before starting Mimic:
+
+| Variable | Purpose |
+| --- | --- |
+| `MIMIC_PORT` | Starting port for the local server (default `3000`; the next free port is used if it is taken) |
+| `MIMIC_NODE` | Path to `node.exe` if it is not on `PATH` |
+| `MIMIC_LOCAL_ROOT` | Folder containing `web\dist` and `rift\dist`, if Mimic is run from somewhere else |
+
+Mimic keeps its data in `%APPDATA%\Mimic` (log, keys, approved devices) and caches League images in `%LOCALAPPDATA%\Mimic\AssetCache`.
+
+## Privacy and security
+
+- League's login details stay on the PC. Phones only talk to Mimic, never to League directly.
+- Messages between your phone and the PC are encrypted end to end, and each new phone has to be approved on the PC.
+- The local server only accepts connections from private network addresses.
+- After setup, Mimic does not need an internet connection.
+
+## Project layout
+
+| Folder | What it is |
+| --- | --- |
+| [`web`](web) | The phone interface (Vue and TypeScript) |
+| [`rift`](rift) | The local server (Node.js) that serves the phone interface and relays messages between the phone and Conduit |
+| [`conduit`](conduit) | The Windows app (C# / WPF) that finds League, runs the local server and connects phones to the League client |
+
+[docs/architecture-and-migration-plan.md](docs/architecture-and-migration-plan.md) describes how the pieces fit together in more detail.
 
 ## License
 
-Mimic and all of its components are released under the MIT license; see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
