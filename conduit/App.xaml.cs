@@ -121,6 +121,16 @@ namespace Conduit
             mainWindow.Activate();
         }
 
+        private bool toldAboutTray;
+
+        /** Tells the user once per session that Mimic is still running after its window was closed to the tray. */
+        public void NotifyRunningInTray()
+        {
+            if (toldAboutTray) return;
+            toldAboutTray = true;
+            icon.ShowBalloonTip(4000, "Mimic is still running", "Phones stay connected. Open Mimic or quit it from the tray icon.", ToolTipIcon.Info);
+        }
+
         public void ShowDebugWindow()
         {
             if (debugWindow == null)

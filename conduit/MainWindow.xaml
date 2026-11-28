@@ -11,7 +11,7 @@
     <Grid>
     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal" Margin="0,8,8,0" Panel.ZIndex="1">
         <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize" ToolTip="Minimize" AutomationProperties.Name="Minimize"/>
-        <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" Click="Quit" ToolTip="Quit Mimic" AutomationProperties.Name="Quit Mimic" Margin="4,0,0,0"/>
+        <Button x:Name="CloseButton" Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" Click="Quit" ToolTip="Quit Mimic" AutomationProperties.Name="Quit Mimic" Margin="4,0,0,0"/>
     </StackPanel>
     <StackPanel Margin="24,40,24,16">
         <!-- Header: logo, name and version, live status. -->

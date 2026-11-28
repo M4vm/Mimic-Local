@@ -39,6 +39,8 @@ namespace Conduit
 
             Render();
             CurrentApp.RefreshPairing();
+            UpdateCloseButton();
+            CloseButton.ToolTipOpening += (sender, args) => UpdateCloseButton();
         }
 
         internal static ImageSource LoadLogo()
@@ -157,10 +159,28 @@ namespace Conduit
             WindowState = WindowState.Minimized;
         }
 
-        /** The close button exits Mimic entirely (stops the local server and leaves the tray). */
+        /**
+         * The close button exits Mimic entirely (stops the local server and leaves the tray), unless
+         * "close to tray" is on in the debug window; then it only closes this window.
+         */
         private void Quit(object sender, RoutedEventArgs e)
         {
+            if (Persistence.ClosesToTray())
+            {
+                Close();
+                CurrentApp.NotifyRunningInTray();
+                return;
+            }
+
             Application.Current.Shutdown();
+        }
+
+        /** Keeps the close button's label in line with what it does. */
+        private void UpdateCloseButton()
+        {
+            var label = Persistence.ClosesToTray() ? "Close to tray" : "Quit Mimic";
+            CloseButton.ToolTip = label;
+            System.Windows.Automation.AutomationProperties.SetName(CloseButton, label);
         }
 
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)

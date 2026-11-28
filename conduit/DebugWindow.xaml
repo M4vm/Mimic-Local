@@ -238,7 +238,8 @@
                                        Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
                             <TextBlock Text="App" Style="{StaticResource SectionHeader}"/>
                         </DockPanel>
-                        <CheckBox x:Name="StartOnStartupCheckbox" Content="Launch Mimic when Windows starts" Click="HandleStartupChange" Margin="0,0,0,12"/>
+                        <CheckBox x:Name="StartOnStartupCheckbox" Content="Launch Mimic when Windows starts" Click="HandleStartupChange" Margin="0,0,0,8"/>
+                        <CheckBox x:Name="CloseToTrayCheckbox" Content="Keep running in the tray when the window is closed" Click="HandleCloseToTrayChange" Margin="0,0,0,12"/>
                         <WrapPanel>
                             <Button x:Name="RestartServerButton" Content="Restart server" Style="{StaticResource SmallButton}" Click="RestartServer" Margin="0,0,8,0"/>
                             <Button Content="Open data folder" Style="{StaticResource SmallButton}" Click="OpenDataFolder" Margin="0,0,8,0"/>

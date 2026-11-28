@@ -20,12 +20,26 @@ namespace Conduit
         private static readonly string HUB_CODE_PATH = Path.Combine(DATA_DIRECTORY, "local-code");
         private static readonly string KEYPAIR_PATH = Path.Combine(DATA_DIRECTORY, "keys");
         private static readonly string DEVICES_PATH = Path.Combine(DATA_DIRECTORY, "devices");
+        // Present when the main window's close button should keep Mimic running in the tray.
+        private static readonly string CLOSE_TO_TRAY_PATH = Path.Combine(DATA_DIRECTORY, "close-to-tray");
         private static readonly RegistryKey BOOT_KEY = Registry.CurrentUser.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", true);
 
         static Persistence()
         {
             // Create directory if needed.
             if (!Directory.Exists(DATA_DIRECTORY)) Directory.CreateDirectory(DATA_DIRECTORY);
+        }
+
+        /** @returns whether closing the main window keeps Mimic running in the tray instead of quitting. */
+        public static bool ClosesToTray()
+        {
+            return File.Exists(CLOSE_TO_TRAY_PATH);
+        }
+
+        public static void SetClosesToTray(bool enabled)
+        {
+            if (enabled) File.WriteAllText(CLOSE_TO_TRAY_PATH, "");
+            else if (File.Exists(CLOSE_TO_TRAY_PATH)) File.Delete(CLOSE_TO_TRAY_PATH);
         }
 
         /**

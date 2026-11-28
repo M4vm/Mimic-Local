@@ -30,6 +30,7 @@ namespace Conduit
             WindowHelper.UseRoundedCorners(this);
             WindowHelper.PadWhenMaximized(this, RootGrid);
             StartOnStartupCheckbox.IsChecked = Persistence.LaunchesAtStartup();
+            CloseToTrayCheckbox.IsChecked = Persistence.ClosesToTray();
             VersionText.Text = "Mimic Local " + Program.VERSION;
             LogPathText.Text = DebugLogger.Global.FilePath;
 
@@ -268,6 +269,13 @@ namespace Conduit
         private void OpenGithub(object sender, RoutedEventArgs e)
         {
             try { Process.Start("https://github.com/M4vm/Mimic-Local"); } catch { }
+        }
+
+        private void HandleCloseToTrayChange(object sender, RoutedEventArgs e)
+        {
+            try { Persistence.SetClosesToTray(CloseToTrayCheckbox.IsChecked == true); }
+            catch (Exception ex) { DebugLogger.Global.WriteError("Could not save the tray setting: " + ex.Message); }
+            CloseToTrayCheckbox.IsChecked = Persistence.ClosesToTray();
         }
 
         private void HandleStartupChange(object sender, RoutedEventArgs e)
