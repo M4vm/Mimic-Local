@@ -26,7 +26,7 @@
             <!-- Only rendered while open, so the champion portraits don't load in the background. -->
             <div class="content" v-if="show">
                 <template v-if="tab === 'champion'">
-                    <input class="search" v-model="search" placeholder="Search" @focus="setTyping(true)" @blur="setTyping(false)">
+                    <input class="search" :value="search" @input="search = $event.target.value" placeholder="Search" @focus="setTyping(true)" @blur="setTyping(false)">
                     <div class="champion-grid">
                         <div v-for="champ in filteredChampions" :key="champ.id" class="champion"
                              :class="{ selected: current.championId === champ.id }" @click="setChampion(champ.id)">

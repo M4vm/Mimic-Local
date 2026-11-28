@@ -9,7 +9,12 @@
             </div>
         </div>
 
-        <highlightable><i @click="leaveQueue" class="ion-log-out"></i></highlightable>
+        <!-- Leave queue: a drawn icon, because the arrow character shows as an emoji on phones. -->
+        <highlightable>
+            <svg class="leave-icon" viewBox="0 0 24 24" @click="leaveQueue" role="button" aria-label="Leave queue">
+                <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5-5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+            </svg>
+        </highlightable>
     </div>
 </template>
 
@@ -72,10 +77,12 @@
             font-size 50px
             color #0acbe6
 
-    .queue > a > i
-        font-size 80px
-        color #f0e6d3
+    .leave-icon
+        display block
+        width 80px
+        height 80px
         margin 40px
+        fill #f0e6d3
 
     .hidden
         height 0

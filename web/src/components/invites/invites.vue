@@ -83,14 +83,21 @@
             color #0acbe6
             white-space nowrap
 
+        // Accept and decline, spaced apart so the wrong one is hard to hit.
         .actions
-            flex 140px 0
-            margin-right 30px
+            display flex
+            align-items center
+            flex-shrink 0
+            margin-right 24px
             font-size 70px
             color #f0e6d2
 
-        .actions > i:first-child
-            margin-right 20px
+            i
+                display block
+                padding 10px 20px
+
+            a + a
+                margin-left 48px
 
     .expand-enter-active, .expand-leave-active
         transition max-height 0.3s ease

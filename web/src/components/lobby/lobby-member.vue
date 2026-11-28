@@ -48,9 +48,12 @@
             </template>
 
             <template v-if="showModeration && !member.isLocalMember">
-                <i class="ion-ribbon-a" @click="$emit('promote')"></i>
-                <i :class="member.allowedInviteOthers ? 'ion-person-add' : 'ion-person'" @click="$emit('invite')"></i>
-                <i class="ion-close-circled" @click="$emit('kick')"></i>
+                <!-- Gray crown: make this player the party owner. -->
+                <i class="ion-ribbon-a promote" title="Make party owner" @click="$emit('promote')"></i>
+                <!-- Whether this player may invite others; gold while they may. -->
+                <i :class="[member.allowedInviteOthers ? 'ion-person-add' : 'ion-person', { allowed: member.allowedInviteOthers }]"
+                   :title="member.allowedInviteOthers ? 'Can invite others (tap to stop)' : 'Allow inviting others'" @click="$emit('invite')"></i>
+                <i class="ion-close-circled" title="Kick from the lobby" @click="$emit('kick')"></i>
             </template>
         </div>
     </div>
@@ -152,6 +155,15 @@
 
         .right i
             margin 20px 14px
+
+            &.promote
+                color #a09b8c // gray, so it reads apart from the leader's gold crown
+
+            &.ion-person, &.ion-person-add
+                color #a09b8c
+
+                &.allowed
+                    color #c8aa6e
 
         .right img.role
             width 85px

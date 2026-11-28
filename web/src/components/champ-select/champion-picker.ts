@@ -1,8 +1,9 @@
 import Vue from "vue";
-import { Component, Prop } from "vue-property-decorator";
+import { Component, Prop, Watch } from "vue-property-decorator";
 import { ChampSelectAction, ChampSelectState, default as ChampSelect } from "./champ-select";
 import Root from "../root/root";
 import { OFFLINE_ICON } from "@/constants";
+import { matchesSearch } from "@/util/search";
 
 @Component
 export default class ChampionPicker extends Vue {
@@ -72,19 +73,17 @@ export default class ChampionPicker extends Vue {
     get selectableChampions(): number[] {
         if (!this.state) return [];
 
-        const query = this.searchTerm.trim().toLocaleLowerCase();
-        const matchesSearch = (id: number) => {
+        // Ignores case and punctuation, so "kaisa" finds Kai'Sa and "chogath" finds Cho'Gath.
+        const query = this.searchTerm;
+        const matches = (id: number) => {
             const champion = this.$parent.championDetails[id];
-            if (!champion) return false;
-            return !query || champion.name.toLocaleLowerCase().includes(query)
-                || champion.id.toLocaleLowerCase().includes(query)
-                || String(id).includes(query);
+            return !!champion && matchesSearch(query, champion.name, champion.id, String(id));
         };
 
         // ARAM: Mayhem offers a subset directly; bans do not filter that subset.
         if (this.subsetChampions.length > 0) {
             return this.subsetChampions
-                .filter(matchesSearch)
+                .filter(matches)
                 .sort((a, b) => this.$parent.championDetails[a].name.localeCompare(this.$parent.championDetails[b].name));
         }
 
@@ -99,8 +98,15 @@ export default class ChampionPicker extends Vue {
             .filter(x => bannedChamps.indexOf(x) === -1);
 
         return selectable
-            .filter(matchesSearch)
+            .filter(matches)
             .sort((a, b) => this.$parent.championDetails[a].name.localeCompare(this.$parent.championDetails[b].name));
+    }
+
+    /** Starts each step (declare, ban, pick) with an empty search, so old text does not hide champions. */
+    @Watch("header")
+    headerChanged() {
+        this.searchTerm = "";
+        this.pendingChampion = 0;
     }
 
     /**

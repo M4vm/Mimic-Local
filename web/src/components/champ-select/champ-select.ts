@@ -33,6 +33,15 @@ export interface ChampSelectMember {
     isFriendly: boolean;
 }
 
+/** A possible swap or trade with one teammate. */
+export interface SwapContract {
+    id: number;
+    cellId: number;
+    // AVAILABLE: can be requested. SENT: we asked, waiting. RECEIVED: they asked us.
+    // BUSY / INVALID: not possible right now. ACCEPTED / DECLINED / CANCELLED: finished.
+    state: "AVAILABLE" | "SENT" | "RECEIVED" | "BUSY" | "INVALID" | "ACCEPTED" | "DECLINED" | "CANCELLED";
+}
+
 export interface ChampSelectAction {
     id: number;
     actorCellId: number;
@@ -67,11 +76,11 @@ export interface ChampSelectState {
     theirTeam: ChampSelectMember[];
 
     timer: ChampSelectTimer;
-    trades: {
-        id: number;
-        cellId: number;
-        state: string; // this is an enum.
-    };
+    trades: SwapContract[];
+
+    // Requests to swap roles or pick order with a teammate (cellId), one entry per teammate.
+    positionSwaps?: SwapContract[];
+    pickOrderSwaps?: SwapContract[];
 
     benchEnabled: boolean;
     benchChampions: { championId: number }[];
@@ -259,11 +268,17 @@ export default class ChampSelect extends Vue {
         }
 
         const oldAction = this.state ? this.getActions(this.state.localPlayer) : undefined;
+        const oldPhase = this.state ? this.state.timer.phase : "";
         this.state = newState;
 
         const newAction = this.getActions(this.state.localPlayer);
         // If we didn't have an action and have one now, or if the actions differ in id, present the champion picker.
         if ((!oldAction && newAction) || (newAction && oldAction && oldAction.id !== newAction.id)) {
+            this.pickingChampion = true;
+        }
+
+        // Draft starts with planning: open the picker to declare (pre-pick) a champion, like the client.
+        if (newState.timer.phase === "PLANNING" && oldPhase !== "PLANNING" && this.hasUncompletedPick(newState)) {
             this.pickingChampion = true;
         }
     };
@@ -300,6 +315,10 @@ export default class ChampSelect extends Vue {
     getActions(member: ChampSelectMember, future = false): ChampSelectAction | null {
         if (!this.state) return null;
 
+        // Bans and picks only happen in BAN_PICK. During PLANNING the client already flags the first
+        // ban turn as in progress, which made the picker ban instead of declaring a champion.
+        if (this.state.timer.phase !== "BAN_PICK") return null;
+
         // Current LCU builds flag the live action(s) with isInProgress. Prefer that: with simultaneous
         // bans (and blind pick), the "first unfinished turn" still contains our own completed action
         // while others are choosing, and PATCHing a completed action is rejected by the client.
@@ -312,6 +331,12 @@ export default class ChampSelect extends Vue {
 
         const turn = future ? this.nextTurn : this.currentTurn;
         return turn ? turn.filter(x => x.actorCellId === member.cellId && !x.completed)[0] || null : null;
+    }
+
+    /** @returns whether the local player still has a pick to make, so there is something to declare */
+    private hasUncompletedPick(state: ChampSelectState): boolean {
+        const all = (<ChampSelectAction[]>[]).concat(...state.actions);
+        return all.some(x => x.type === "pick" && x.actorCellId === state.localPlayerCellId && !x.completed);
     }
 
     /**

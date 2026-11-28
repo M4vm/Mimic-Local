@@ -3,6 +3,7 @@ import Root from "../root/root";
 import { Component, Prop, Watch } from "vue-property-decorator";
 import { Role, roleImage as constantsRoleImage } from "../../constants";
 import SlotRuneEditor from "./slot-rune-editor.vue";
+import { matchesSearch } from "@/util/search";
 
 /**
  * One Swiftplay pick, as the client stores it on a lobby member. The lobby has two of these
@@ -134,8 +135,7 @@ export default class SlotEditor extends Vue {
 
     /** @returns the champions matching the search, by name */
     get filteredChampions(): ChampionEntry[] {
-        const query = this.search.trim().toLowerCase();
-        return query ? this.champions.filter(x => x.name.toLowerCase().indexOf(query) !== -1) : this.champions;
+        return this.champions.filter(x => matchesSearch(this.search, x.name));
     }
 
     /** @returns the summoner spells available in this game mode */
