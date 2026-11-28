@@ -1,0 +1,47 @@
+// Icons, loaded globally from main.ts so every component gets them (component styles are scoped).
+// Local text glyphs replace the former remotely hosted icon font.
+[class^="ion-"]::before, [class*=" ion-"]::before
+    font-family Arial, sans-serif
+    font-style normal
+    font-weight bold
+
+.ion-android-close::before, .ion-close::before, .ion-close-circled::before
+    content "×"
+.ion-minus::before
+    content "−"
+.ion-plus::before
+    content "+"
+.ion-checkmark::before
+    content "✓"
+.ion-chevron-left::before
+    content "‹"
+.ion-chevron-up::before
+    content "⌃"
+// Drawn with borders: phone fonts often lack a down-chevron glyph.
+.ion-chevron-down::before
+    content ""
+    display inline-block
+    width 0.5em
+    height 0.5em
+    border-right 0.12em solid currentColor
+    border-bottom 0.12em solid currentColor
+    transform translateY(-0.2em) rotate(45deg)
+.ion-android-search::before
+    content "⌕"
+.ion-log-out::before
+    content "↪"
+.ion-loop::before
+    content "↻"
+.ion-trash-a::before
+    content "⌫"
+.ion-edit::before
+    content "✎"
+.ion-ios-more::before
+    content "…"
+.ion-person::before, .ion-person-add::before
+    content "♟"
+.ion-ribbon-a::before
+    content "◆"
+// Lobby leader marker.
+.ion-ribbon-b::before
+    content "♛"

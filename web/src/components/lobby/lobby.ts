@@ -7,6 +7,8 @@ import LobbyMemberComponent from "./lobby-member.vue";
 import RolePicker from "./role-picker.vue";
 import InviteOverlay from "./invite-overlay.vue";
 import CreateLobby from "./create-lobby.vue";
+import SlotEditor from "./slot-editor.vue";
+import { PlayerSlot } from "./slot-editor";
 import { QueueState } from "../queue/queue";
 import { summonerName } from "../../util/summoner";
 
@@ -26,6 +28,9 @@ export interface LobbyMember {
     isLocalMember: boolean;
     firstPositionPreference: Role;
     secondPositionPreference: Role;
+
+    // Swiftplay picks: two roles, each with a champion, skin, runes and summoner spells.
+    playerSlots?: PlayerSlot[];
 }
 
 /**
@@ -47,6 +52,8 @@ export interface LobbyState {
         queueId: number;
         mapId: number;
         showPositionSelector: boolean;
+        showQuickPlaySlotSelection?: boolean; // Swiftplay
+        gameMode: string;
         maxLobbySize: number;
     };
     canStartActivity: boolean;
@@ -60,7 +67,8 @@ export interface LobbyState {
         lobbyMember: LobbyMemberComponent,
         rolePicker: RolePicker,
         lobbyInvites: InviteOverlay,
-        createLobby: CreateLobby
+        createLobby: CreateLobby,
+        slotEditor: SlotEditor
     }
 })
 export default class Lobby extends Vue {
@@ -76,6 +84,9 @@ export default class Lobby extends Vue {
     pickingFirstRole = false;
 
     showingInvites = false;
+
+    // The Swiftplay pick being edited, or -1.
+    editingSlot = -1;
     creatingLobby = false;
 
     mounted() {

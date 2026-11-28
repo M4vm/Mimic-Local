@@ -4,6 +4,7 @@ import Root from "./components/root/root.vue";
 import "vue2-animate/dist/vue2-animate.min.css";
 import "./registerServiceWorker";
 import "./root.styl";
+import "./icons.styl";
 
 import LcuButton from "./components/common/lcu-button.vue";
 import Highlightable from "./components/common/highlightable.vue";

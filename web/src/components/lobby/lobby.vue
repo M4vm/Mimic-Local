@@ -15,6 +15,16 @@
                     @selected="updateRoles($event)">
             </role-picker>
 
+            <!-- Swiftplay pick editor: role, champion, skin, spells and runes. -->
+            <slot-editor
+                    :show="editingSlot !== -1"
+                    :slots="state.localMember.playerSlots"
+                    :slot-index="editingSlot"
+                    :summoner-id="state.localMember.summonerId"
+                    :game-mode="state.gameConfig.gameMode"
+                    @close="editingSlot = -1">
+            </slot-editor>
+
             <div class="top">
                 <div class="lobby-header">
                     <div class="info">
@@ -32,11 +42,13 @@
                             :key="member.summonerId"
                             :member="member"
                             :show-positions="state.gameConfig.showPositionSelector"
+                            :show-slots="!!state.gameConfig.showQuickPlaySlotSelection"
                             :show-moderation="state.localMember.isLeader"
                             @promote="promoteMember(member)"
                             @invite="toggleInvite(member)"
                             @kick="kickMember(member)"
-                            @roles="showRolePicker($event)">
+                            @roles="showRolePicker($event)"
+                            @slot="editingSlot = $event">
                     </lobby-member>
                 </transition-group>
 

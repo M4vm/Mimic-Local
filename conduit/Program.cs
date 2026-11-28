@@ -8,7 +8,7 @@ namespace Conduit
         public static string APP_NAME = "Mimic Conduit";
         // Bump with every change: minor for features or visible UI changes, patch for fixes.
         // Keep AssemblyVersion/AssemblyFileVersion in Properties/AssemblyInfo.cs in sync.
-        public static string VERSION = "2.8.0";
+        public static string VERSION = "2.11.5";
         public const int DEFAULT_PORT = 3000;
 
         public static string HUB_WS = "ws://127.0.0.1:3000/conduit";

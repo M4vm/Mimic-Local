@@ -37,6 +37,16 @@
                     :title="positionName(member.secondPositionPreference)">
             </template>
 
+            <!-- Swiftplay picks. Your own open the pick editor. -->
+            <template v-if="showSlots && member.playerSlots && member.playerSlots.length">
+                <highlightable v-for="(slot, idx) in member.playerSlots" :key="'slot' + idx">
+                    <div class="pick" :class="{ editable: member.isLocalMember }" @click="member.isLocalMember && $emit('slot', idx)">
+                        <img class="pick-champion" :src="championIcon(slot.championId)">
+                        <img v-if="roleImage(slot.positionPreference)" class="pick-role" :src="roleImage(slot.positionPreference)">
+                    </div>
+                </highlightable>
+            </template>
+
             <template v-if="showModeration && !member.isLocalMember">
                 <i class="ion-ribbon-a" @click="$emit('promote')"></i>
                 <i :class="member.allowedInviteOthers ? 'ion-person-add' : 'ion-person'" @click="$emit('invite')"></i>
@@ -67,6 +77,13 @@
 
         @Prop()
         showModeration: boolean;
+
+        @Prop()
+        showSlots: boolean;
+
+        championIcon(id: number): string {
+            return this.$root.getAssetImage("/lol-game-data/assets/v1/champion-icons/" + (id > 0 ? id : -1) + ".png") || OFFLINE_ICON;
+        }
 
         get summonerIcon(): string {
             const summoner = this.member.summoner;
@@ -121,8 +138,8 @@
             text-overflow ellipsis
 
         .name i
-            color #f0e6d3
-            margin-right 4px
+            color #c8aa6e // gold, like League's party leader crown
+            margin-right 8px
 
         .right
             display flex
@@ -140,4 +157,28 @@
             width 85px
             height 85px
             margin 0 10px
+
+        .pick
+            position relative
+            margin 0 8px
+
+            .pick-champion
+                display block
+                width 100px
+                height 100px
+                box-sizing border-box
+                border-radius 50%
+                border 3px solid #785a28
+
+            .pick-role
+                position absolute
+                right -10px
+                bottom -10px
+                width 50px
+                height 50px
+                border-radius 50%
+                background-color rgb(1, 10, 19)
+
+            &.editable .pick-champion
+                border-color #c8aa6e
 </style>
