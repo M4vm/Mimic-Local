@@ -4,6 +4,9 @@ import { Component } from "vue-property-decorator";
 
 import AudioPath from "../../static/queue-pop.mp3";
 
+// How long League gives everyone to accept a match.
+const READY_CHECK_SECONDS = 12;
+
 interface ReadyCheckState {
     timer: number;
     state: "Invalid" | "InProgress";
@@ -17,6 +20,15 @@ export default class ReadyCheck extends Vue {
     state: ReadyCheckState | null = null;
     audio = new Audio(AudioPath);
 
+    // Countdown to the end of the ready check, measured when each update arrives.
+    endsAt = 0;
+    now = Date.now();
+    private tickId: any = null;
+
+    // Page title flashing while a match waits for an answer, so a background tab shows it too.
+    private originalTitle = document.title;
+    private titleId: any = null;
+
     mounted() {
         // Start observing the ready check.
         this.$root.observe("/lol-matchmaking/v1/ready-check", this.handleReadyCheckChange.bind(this));
@@ -26,14 +38,23 @@ export default class ReadyCheck extends Vue {
         // to user interaction. You can play the sound muted and it will still count. Only caveat is that
         // if the user _never_ interacts with the screen until queue pop, the sound will not play. ¯\_(ツ)_/¯
         // Note: This does not seem to apply when the website was added to the home screen.
+        // Android Chrome has the same rule, and counts taps (click) rather than touchstart.
         let hasPermission = false;
-        document.body.addEventListener("touchstart", () => {
-            if (!hasPermission) {
-                this.audio.muted = true;
-                this.audio.play();
-                hasPermission = true;
-            }
-        });
+        const unlock = () => {
+            if (hasPermission) return;
+            hasPermission = true;
+            this.audio.muted = true;
+            const played = this.audio.play();
+            const reset = () => { this.audio.pause(); this.audio.currentTime = 0; this.audio.muted = false; };
+            if (played && played.then) played.then(reset, () => hasPermission = false);
+            else reset();
+        };
+        document.body.addEventListener("touchstart", unlock);
+        document.body.addEventListener("click", unlock);
+    }
+
+    destroyed() {
+        this.stopAlert();
     }
 
     /**
@@ -47,19 +68,67 @@ export default class ReadyCheck extends Vue {
         }
 
         const newState: ReadyCheckState = result.content;
+        const wasInProgress = !!this.state && this.state.state === "InProgress";
 
-        // If the queue just popped, play the sound (and vibrate on android).
-        if (this.state && this.state.state === "Invalid" && newState.state === "InProgress") {
-            this.audio.muted = false;
-            this.audio.play();
+        // The client answers 404 while not in queue, so the previous state is often null rather than
+        // "Invalid". Alert whenever a ready check starts, whatever came before.
+        if (!wasInProgress && newState.state === "InProgress") this.startAlert();
 
-            // Vibrate for half a second, then wait 1/4th of a second (on devices that support it).
-            navigator.vibrate = navigator.vibrate || (<any>navigator).webkitVibrate || (<any>navigator).mozVibrate || (<any>navigator).msVibrate;
-            if (navigator.vibrate) navigator.vibrate([500, 250, 500, 250, 500, 250, 500, 250]);
+        if (newState.state === "InProgress") {
+            const elapsed = typeof newState.timer === "number" ? newState.timer : 0;
+            this.endsAt = Date.now() + Math.max(0, READY_CHECK_SECONDS - elapsed) * 1000;
+        }
+
+        // Stop buzzing once answered (here or on the PC) or once the check is over.
+        if (newState.state !== "InProgress" || newState.playerResponse === "Accepted" || newState.playerResponse === "Declined") {
+            this.stopAlert();
         }
 
         this.state = newState;
     };
+
+    /** Plays the queue pop sound, vibrates and flashes the page title. */
+    private startAlert() {
+        this.audio.muted = false;
+        this.audio.currentTime = 0;
+        const played = this.audio.play();
+        if (played && played.catch) played.catch(() => { /* the browser has not allowed sound yet */ });
+
+        // Buzz in bursts for most of the ready check, on devices that support it.
+        const vibrate = navigator.vibrate || (<any>navigator).webkitVibrate || (<any>navigator).mozVibrate;
+        if (vibrate) {
+            const pattern: number[] = [];
+            for (let i = 0; i < 8; i++) pattern.push(500, 250);
+            vibrate.call(navigator, pattern);
+        }
+
+        this.now = Date.now();
+        if (!this.tickId) this.tickId = setInterval(() => this.now = Date.now(), 250);
+
+        if (!this.titleId) {
+            this.originalTitle = document.title;
+            let on = false;
+            this.titleId = setInterval(() => {
+                on = !on;
+                document.title = on ? "Match found!" : this.originalTitle;
+            }, 800);
+        }
+    }
+
+    /** Stops vibrating, the countdown and the title flashing. */
+    private stopAlert() {
+        const vibrate = navigator.vibrate || (<any>navigator).webkitVibrate;
+        if (vibrate) vibrate.call(navigator, 0);
+        if (this.tickId) clearInterval(this.tickId);
+        if (this.titleId) clearInterval(this.titleId);
+        this.tickId = this.titleId = null;
+        document.title = this.originalTitle;
+    }
+
+    /** @returns the whole seconds left to answer the ready check */
+    get secondsLeft(): number {
+        return Math.max(0, Math.ceil((this.endsAt - this.now) / 1000));
+    }
 
     /**
      * @returns if the ready check popup should show
@@ -73,7 +142,7 @@ export default class ReadyCheck extends Vue {
      */
     get progressWidth() {
         if (!this.state) return "width: 0%;";
-        return "width: " + ((12 - this.state.timer) * (100 / 12)) + "%;";
+        return "width: " + (this.secondsLeft * (100 / READY_CHECK_SECONDS)) + "%;";
     }
 
     /**
@@ -87,6 +156,7 @@ export default class ReadyCheck extends Vue {
      * Accepts the ready check.
      */
     accept() {
+        this.stopAlert();
         this.$root.request("/lol-matchmaking/v1/ready-check/accept", "POST");
     }
 
@@ -94,6 +164,7 @@ export default class ReadyCheck extends Vue {
      * Declines the ready check.
      */
     decline() {
+        this.stopAlert();
         this.$root.request("/lol-matchmaking/v1/ready-check/decline", "POST");
     }
 }
