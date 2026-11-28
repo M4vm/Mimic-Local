@@ -35,7 +35,7 @@ export interface InvitationMetadata {
     id: string;
     state: "Pending" | "Declined" | "Accepted" | "Kicked";
     toSummonerId: number;
-    toSummoner: { displayName: string }; // Loaded manually.
+    toSummoner: { displayName: string, profileIconId?: number }; // Loaded manually.
 }
 
 /**
