@@ -1,5 +1,5 @@
 import Vue from "vue";
-import { Component, Prop, Watch } from "vue-property-decorator";
+import { Component, Prop } from "vue-property-decorator";
 import { default as ChampSelect, ChampSelectState, ChampSelectTimer, ChampSelectAction } from "./champ-select";
 import Root from "../root/root";
 import { OFFLINE_ICON } from "@/constants";
@@ -12,8 +12,14 @@ export default class Timer extends Vue {
     @Prop()
     state: ChampSelectState;
 
-    currentTime = 0;
+    now = Date.now();
     intervalId = -1;
+
+    mounted() {
+        // Count down from the phase end time rather than subtracting ticks, so the number stays right
+        // after the phone was locked or the browser was in the background.
+        this.intervalId = <any>setInterval(() => this.now = Date.now(), 250);
+    }
 
     /**
      * Called whenever we are destroyed.
@@ -88,18 +94,12 @@ export default class Timer extends Vue {
         return this.$parent.getChampionImage(id) || OFFLINE_ICON;
     }
 
-    @Watch("state.timer")
-    private timerChanged(timer: ChampSelectTimer) {
-        // Cancel the old timer, always.
-        if (this.intervalId !== -1) clearInterval(this.intervalId);
-
-        // Start timing again if needed.
-        if (!timer.isInfinite) {
-            this.currentTime = timer.adjustedTimeLeftInPhase;
-            this.intervalId = setInterval(() => {
-                this.currentTime -= 200;
-                if (this.currentTime < 0) this.currentTime = 0;
-            }, 200);
-        }
+    /**
+     * @returns the whole seconds left in the current phase, or "" when the phase has no time limit
+     */
+    get secondsLeft(): number | string {
+        const timer: ChampSelectTimer | undefined = this.state && this.state.timer;
+        if (!timer || timer.isInfinite || typeof timer.endsAt !== "number") return "";
+        return Math.max(0, Math.ceil((timer.endsAt - this.now) / 1000));
     }
 }

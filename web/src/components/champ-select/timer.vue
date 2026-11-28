@@ -10,7 +10,7 @@
                 </template>
             </div>
 
-            <span class="time">{{ Math.ceil(currentTime / 1000) }}</span>
+            <span class="time">{{ secondsLeft }}</span>
 
             <div class="bans bans-enemy">
                 <template v-for="champ in enemyBans">

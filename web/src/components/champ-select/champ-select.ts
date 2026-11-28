@@ -50,6 +50,10 @@ export interface ChampSelectTimer {
     phase: "PLANNING" | "BAN_PICK" | "FINALIZATION" | "GAME_STARTING"; // might be more
     isInfinite: boolean;
     adjustedTimeLeftInPhase: number; // time left in ms
+    totalTimeInPhase?: number; // length of the phase in ms
+
+    // Added manually: Date.now() at which the phase ends, measured when the update arrived.
+    endsAt?: number;
 }
 
 export interface ChampSelectState {
@@ -204,6 +208,14 @@ export default class ChampSelect extends Vue {
         }
         
         const newState: ChampSelectState = result.content;
+
+        // Fix the phase end time now, before the name lookups below delay applying this update.
+        if (newState.timer) {
+            const left = typeof newState.timer.adjustedTimeLeftInPhase === "number" ? newState.timer.adjustedTimeLeftInPhase
+                : typeof newState.timer.totalTimeInPhase === "number" ? newState.timer.totalTimeInPhase : 0;
+            newState.timer.endsAt = Date.now() + Math.max(0, left);
+        }
+
         newState.localPlayer = newState.myTeam.filter(x => x.cellId === newState.localPlayerCellId)[0];
 
         // If we haven't loaded skins before, do so now.
