@@ -17,6 +17,30 @@ interface GameQueue {
 
 type MappedQueueList = { [key: string]: GameQueue[] };
 
+// Available queues the client leaves out of EnabledGameQueues but that we still offer.
+const ENABLED_QUEUE_EXCEPTIONS = [
+    480,  // Swiftplay
+    710,  // Ranked 5s
+    2400  // ARAM: Mayhem
+];
+
+// Game modes that are listed under another mode's section on the same map.
+const SECTION_ALIASES: { [section: string]: string } = {
+    "11-SWIFTPLAY": "11-CLASSIC", // Swiftplay under Summoner's Rift
+    "12-KIWI": "12-ARAM"          // ARAM: Mayhem under ARAM
+};
+
+// Maps that are not offered at all.
+const HIDDEN_MAPS = [
+    22 // Teamfight Tactics
+];
+
+// Explicit queue order within a section; queues not listed fall back to the client's default order.
+const QUEUE_ORDER = [
+    480, 400, 420, 440, 710, // Summoner's Rift: Swiftplay, Draft, Ranked Solo/Duo, Ranked Flex, Ranked 5s
+    450, 2400                // ARAM, ARAM: Mayhem
+];
+
 /**
  * Quick note: All the logic for displaying which queues where is ripped directly from
  * the League client. If the logic seems dodgy or spaghetti, you know who to blame. <3
@@ -97,11 +121,12 @@ export default class CreateLobby extends Vue {
         // Collect queues.
         for (const queue of this.queues) {
             if (queue.category !== "PvP") continue; // only render pvp queues
-            const enabledQueueExceptions = [2400]; // ARAM: Mayhem is omitted from EnabledGameQueues.
+            if (HIDDEN_MAPS.includes(queue.mapId)) continue;
             if (queue.queueAvailability !== "Available"
-                || (!this.enabledGameQueues.includes(queue.id) && !enabledQueueExceptions.includes(queue.id))) continue;
+                || (!this.enabledGameQueues.includes(queue.id) && !ENABLED_QUEUE_EXCEPTIONS.includes(queue.id))) continue;
 
-            const key = queue.mapId + "-" + queue.gameMode;
+            const ownSection = queue.mapId + "-" + queue.gameMode;
+            const key = SECTION_ALIASES[ownSection] || ownSection;
             if (!ret[key]) ret[key] = [];
 
             ret[key].push(queue);
@@ -110,6 +135,12 @@ export default class CreateLobby extends Vue {
         // Sort queues on whether they appear in the defaults list, and if yes where.
         for (const queues of Object.values(ret)) {
             queues.sort((a, b) => {
+                const aOrder = QUEUE_ORDER.indexOf(a.id);
+                const bOrder = QUEUE_ORDER.indexOf(b.id);
+                if (aOrder !== -1 && bOrder !== -1) return aOrder - bOrder;
+                if (aOrder !== -1) return -1;
+                if (bOrder !== -1) return 1;
+
                 const aDefaultIndex = this.defaultGameQueues.indexOf(a.id);
                 const bDefaultIndex = this.defaultGameQueues.indexOf(b.id);
 
