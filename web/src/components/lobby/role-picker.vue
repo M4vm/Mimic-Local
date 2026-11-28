@@ -2,7 +2,7 @@
     <transition enter-active-class="fadeInUp" leave-active-class="fadeOutDown">
         <div v-show="show" class="role-picker">
             <i class="ion-android-close close" @click="close()"></i>
-            <div class="header">Select {{ selectingFirst ? 'First' : 'Second' }} Role</div>
+            <div class="header">Select {{ singleRole ? 'Your' : selectingFirst ? 'First' : 'Second' }} Role</div>
 
             <a class="role" @click="select(role.key)" v-for="role in ROLES">
                 <img :src="roleImage(role.key)">

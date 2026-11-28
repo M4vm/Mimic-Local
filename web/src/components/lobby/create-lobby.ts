@@ -13,7 +13,16 @@ interface GameQueue {
     id: number;
     queueAvailability: string;
     mapId: number;
+    numPlayersPerTeam?: number;
+    gameTypeConfig?: { id: number };
 }
+
+// Map names for custom game types, which the client describes only by queue name.
+const CUSTOM_MAP_NAMES: { [mapId: number]: string } = {
+    11: "Summoner's Rift",
+    12: "Howling Abyss",
+    453: "League Classic"
+};
 
 type MappedQueueList = { [key: string]: GameQueue[] };
 
@@ -60,6 +69,13 @@ export default class CreateLobby extends Vue {
 
     selectedSection = "";
     selectedQueueId = 0;
+
+    // "queue" for matchmaking lobbies, "custom" for custom games.
+    mode = "queue";
+    customMapId = 0;
+    customQueueId = 0;
+    customName = "";
+    customPassword = "";
 
     created() {
         // Prepare icon paths.
@@ -218,12 +234,113 @@ export default class CreateLobby extends Vue {
     }
 
     /**
-     * Creates a lobby with the currently chosen queue.
+     * Custom game types the client offers, Summoner's Rift first. Current clients create custom
+     * games through these dedicated queues; without a queue id the client answers INVALID_LOBBY.
+     */
+    get customQueues(): GameQueue[] {
+        const mapOrder = [11, 12, 453];
+        return this.queues
+            .filter(q => q.category === "Custom" && q.queueAvailability === "Available" && q.description
+                && !HIDDEN_MAPS.includes(q.mapId))
+            .sort((a, b) => {
+                const am = mapOrder.indexOf(a.mapId), bm = mapOrder.indexOf(b.mapId);
+                return (am === -1 ? 99 : am) - (bm === -1 ? 99 : bm) || a.id - b.id;
+            });
+    }
+
+    /** @returns the maps that have custom games, as tabs: Summoner's Rift, Howling Abyss, then others */
+    get customMaps(): number[] {
+        const maps: number[] = [];
+        this.customQueues.forEach(q => maps.indexOf(q.mapId) === -1 && maps.push(q.mapId));
+        return maps;
+    }
+
+    /** @returns the custom game types on the selected map */
+    get customQueuesForMap(): GameQueue[] {
+        return this.customQueues.filter(q => q.mapId === this.customMapId);
+    }
+
+    get customMapTitle(): string {
+        return CUSTOM_MAP_NAMES[this.customMapId] || (this.customMapId ? "Rotating Game Mode" : "");
+    }
+
+    /** @returns the tab icon for a custom game map, matching the matchmaking tabs */
+    customMapIcon(mapId: number, extra: string): string {
+        const name = mapId === 11 ? "sr" : mapId === 12 ? "ha" : "rgm";
+        return this.iconPaths[name + "-" + extra];
+    }
+
+    /**
+     * @returns the game type without the map and "Custom" the client puts in the queue name,
+     * e.g. "SR Draft Pick Custom" becomes "Draft Pick" under the Summoner's Rift tab
+     */
+    gameTypeName(queue: GameQueue): string {
+        const name = queue.description
+            .replace(/^(SR|Howling Abyss)\s+/i, "")
+            .replace(/\s+Custom$/i, "")
+            .trim();
+        // Howling Abyss names say just "Blind" or "Draft"; match the Summoner's Rift wording.
+        if (/^(Blind|Draft)$/i.test(name)) return name + " Pick";
+        return name || queue.description;
+    }
+
+    /** Selects a custom game map tab and its first game type. */
+    selectCustomMap(mapId: number) {
+        this.customMapId = mapId;
+        const first = this.customQueuesForMap[0];
+        this.customQueueId = first ? first.id : 0;
+    }
+
+    /** Switches between matchmaking lobbies and custom games. */
+    setMode(mode: string) {
+        this.mode = mode;
+        if (mode === "custom" && this.customMaps.indexOf(this.customMapId) === -1) {
+            this.selectCustomMap(this.customMaps.length ? this.customMaps[0] : 0);
+        }
+    }
+
+    /** Lets the name and password fields select text; the app blocks text selection elsewhere. */
+    setTyping(typing: boolean) {
+        document.body.classList.toggle("in-input", typing);
+    }
+
+    /**
+     * Creates a lobby with the currently chosen queue, or a custom game lobby.
      */
     createLobby() {
+        if (this.mode === "custom") {
+            this.createCustomLobby();
+            return;
+        }
+
         this.$root.request("/lol-lobby/v2/lobby", "POST", JSON.stringify({
             queueId: this.selectedQueueId
         }));
+    }
+
+    private createCustomLobby() {
+        const queue = this.customQueues.filter(q => q.id === this.customQueueId)[0];
+        if (!queue) return;
+
+        this.$root.request("/lol-lobby/v2/lobby", "POST", JSON.stringify({
+            queueId: queue.id,
+            isCustom: true,
+            customGameLobby: {
+                lobbyName: this.customName.trim() || "Mimic custom game",
+                lobbyPassword: this.customPassword || null,
+                configuration: {
+                    gameMode: queue.gameMode,
+                    mapId: queue.mapId,
+                    mutators: { id: queue.gameTypeConfig ? queue.gameTypeConfig.id : 1 },
+                    spectatorPolicy: "AllAllowed",
+                    teamSize: queue.numPlayersPerTeam || 5
+                }
+            }
+        })).then(result => {
+            if (result.status >= 200 && result.status < 300) return;
+            const reason = result.content && result.content.message ? result.content.message : "error " + result.status;
+            this.$root.showNotification("Could not create the custom game: " + reason);
+        });
     }
 
     /**

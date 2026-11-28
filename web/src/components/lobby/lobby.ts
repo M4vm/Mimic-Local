@@ -8,6 +8,8 @@ import RolePicker from "./role-picker.vue";
 import InviteOverlay from "./invite-overlay.vue";
 import CreateLobby from "./create-lobby.vue";
 import SlotEditor from "./slot-editor.vue";
+import CustomTeams from "./custom-teams.vue";
+import { CustomParticipant } from "./custom-teams";
 import { PlayerSlot } from "./slot-editor";
 import { QueueState } from "../queue/queue";
 import { summonerName } from "../../util/summoner";
@@ -55,6 +57,15 @@ export interface LobbyState {
         showQuickPlaySlotSelection?: boolean; // Swiftplay
         gameMode: string;
         maxLobbySize: number;
+
+        // Custom games: two teams and spectators instead of one party.
+        isCustom?: boolean;
+        maxTeamSize?: number;
+        maxLobbySpectatorCount?: number;
+        customLobbyName?: string;
+        customTeam100?: CustomParticipant[];
+        customTeam200?: CustomParticipant[];
+        customSpectators?: CustomParticipant[];
     };
     canStartActivity: boolean;
     localMember: LobbyMember;
@@ -68,7 +79,8 @@ export interface LobbyState {
         rolePicker: RolePicker,
         lobbyInvites: InviteOverlay,
         createLobby: CreateLobby,
-        slotEditor: SlotEditor
+        slotEditor: SlotEditor,
+        customTeams: CustomTeams
     }
 })
 export default class Lobby extends Vue {
@@ -258,8 +270,38 @@ export default class Lobby extends Vue {
      * Invoked from the role picker, updates the user with the new roles.
      */
     updateRoles(newRoles: any) {
+        // Custom games take one role; the client stores FILL as the second, as its own picker does.
+        if (this.isCustom) {
+            const first = newRoles.firstPreference;
+            newRoles = { firstPreference: first, secondPreference: first === "FILL" ? "UNSELECTED" : "FILL" };
+        }
         this.$root.request("/lol-lobby/v2/lobby/members/localMember/position-preferences", "PUT", JSON.stringify(newRoles));
         this.showingRolePicker = false;
+    }
+
+    /** @returns whether this is a custom game lobby */
+    get isCustom(): boolean {
+        return !!(this.state && this.state.gameConfig.isCustom);
+    }
+
+    // True while a custom game start request is on its way.
+    startingCustom = false;
+
+    /**
+     * Starts a custom game's champion select. Only the lobby owner can do this.
+     */
+    startCustomGame() {
+        if (this.startingCustom) return;
+        this.startingCustom = true;
+        this.$root.request("/lol-lobby/v1/lobby/custom/start-champ-select", "POST").then(result => {
+            this.startingCustom = false;
+            const failed = result.status >= 300 || (result.content && result.content.success === false);
+            if (!failed) return;
+            const reason = result.content && result.content.message ? result.content.message
+                : result.content && result.content.failedPlayers && result.content.failedPlayers.length
+                    ? "some players can't play yet" : "error " + result.status;
+            this.$root.showNotification("Could not start the game: " + reason);
+        });
     }
 
     /**

@@ -12,6 +12,7 @@
                     :selecting-first="pickingFirstRole"
                     :first-role="state.localMember.firstPositionPreference"
                     :second-role="state.localMember.secondPositionPreference"
+                    :single-role="isCustom"
                     @selected="updateRoles($event)">
             </role-picker>
 
@@ -36,7 +37,10 @@
                     <highlightable class="leave-wrapper"><span @click="leaveLobby()" class="leave">Leave</span></highlightable>
                 </div>
 
-                <transition-group enter-active-class="slideInLeft" leave-active-class="slideOutRight">
+                <!-- Custom games: two teams with spectators below, each with a join button. -->
+                <custom-teams v-if="isCustom" :state="state" @roles="showRolePicker(true)"></custom-teams>
+
+                <transition-group v-else enter-active-class="slideInLeft" leave-active-class="slideOutRight">
                     <lobby-member
                             v-for="member in lobbyMembers"
                             :key="member.summonerId"
@@ -60,7 +64,14 @@
 
             <!-- Stays above the queue overlay, so the search can be cancelled while searching. -->
             <div class="bottom">
-                <lcu-button v-if="isSearching" class="queue-button" @click="cancelMatchmaking()">Cancel Search</lcu-button>
+                <!-- Custom games start directly instead of searching for a match. -->
+                <lcu-button v-if="isCustom" class="queue-button" @click="startCustomGame()"
+                            :disabled="!state.localMember.isLeader || startingCustom">
+                    <template v-if="state.localMember.isLeader">Start Game</template>
+                    <template v-else>Waiting for the host</template>
+                </lcu-button>
+
+                <lcu-button v-else-if="isSearching" class="queue-button" @click="cancelMatchmaking()">Cancel Search</lcu-button>
 
                 <!-- We can join matchmaking if we can start, and we are the owner -->
                 <lcu-button v-else class="queue-button" @click="joinMatchmaking()" :disabled="!(state.canStartActivity && queueDodgeTime === -1 && state.localMember.isLeader)">
@@ -132,6 +143,13 @@
         display flex
         flex-direction column
         justify-content space-between
+
+    // Scrolls when the members do not fit, e.g. two full custom teams plus spectators.
+    .top
+        flex 1
+        min-height 0
+        overflow-y auto
+        -webkit-overflow-scrolling touch
 
     .lobby-header
         box-sizing border-box

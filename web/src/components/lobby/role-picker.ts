@@ -26,6 +26,10 @@ export default class RolePicker extends Vue {
     @Prop()
     secondRole: Role;
 
+    // Custom games have one role, so the picker asks for "your role" rather than a first one.
+    @Prop({ default: false })
+    singleRole: boolean;
+
     ROLES = [{
         name: "Top",
         key: "TOP"
