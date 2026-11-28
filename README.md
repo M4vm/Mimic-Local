@@ -1,4 +1,4 @@
-![Mimic Logo](assets/mimic-logo.png)
+![Mimic Logo](assets/mimic-logo-v2.png)
 
 # Mimic Local
 
