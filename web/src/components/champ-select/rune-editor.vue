@@ -16,31 +16,31 @@
             <div class="content" v-if="currentPage">
                 <span class="section-header">PRIMARY TREE</span>
                 <div class="tree-selector">
-                    <div v-for="tree in runes" :title="tree.name" class="tree" @click="selectPrimaryTree(tree.id)" :class="currentPage.primaryStyleId === tree.id && 'selected'" :style="getRuneIconStyle(tree)"><span>{{ tree.name }}</span></div>
+                    <div v-for="tree in runes" :title="tree.name" class="tree" @click="selectPrimaryTree(tree.id)" :class="currentPage.primaryStyleId === tree.id && 'selected'" :style="getRuneIconStyle(tree)"><span v-if="!runeIcon(tree)">{{ tree.name }}</span></div>
                 </div>
 
                 <div class="tree-runes">
-                    <div v-for="(slot, idx) in getRuneTree(currentPage.primaryStyleId).slots" class="slot" :class="idx === 0 && 'keystone'">
-                        <div v-for="rune in slot.runes" :title="rune.name" :class="currentPage.selectedPerkIds[idx] === rune.id && 'selected'" @click="selectPrimaryRune(idx, rune.id)" class="rune" :style="getRuneIconStyle(rune)"><span class="offline-rune-label">{{ rune.name }}</span></div>
+                    <div v-for="(slot, idx) in treeSlots(currentPage.primaryStyleId)" class="slot" :class="idx === 0 && 'keystone'">
+                        <div v-for="rune in slot.runes" :title="rune.name" :class="currentPage.selectedPerkIds[idx] === rune.id && 'selected'" @click="selectPrimaryRune(idx, rune.id)" class="rune" :style="getRuneIconStyle(rune)"><span v-if="!runeIcon(rune)" class="offline-rune-label">{{ rune.name }}</span></div>
                     </div>
                 </div>
 
                 <span class="section-header">SECONDARY TREE</span>
                 <div class="tree-selector">
-                    <div v-for="tree in runes" :title="tree.name" class="tree" @click="selectSecondaryTree(tree.id)" :class="currentPage.subStyleId === tree.id && 'selected'" :style="getRuneIconStyle(tree)"><span>{{ tree.name }}</span></div>
+                    <div v-for="tree in runes" :title="tree.name" class="tree" @click="selectSecondaryTree(tree.id)" :class="currentPage.subStyleId === tree.id && 'selected'" :style="getRuneIconStyle(tree)"><span v-if="!runeIcon(tree)">{{ tree.name }}</span></div>
                 </div>
 
                 <div class="tree-runes">
-                    <div v-for="(slot, idx) in (getRuneTree(currentPage.subStyleId) || { slots: [] }).slots.slice(1)" class="slot">
-                        <div v-for="rune in slot.runes" :title="rune.name" :class="(currentPage.selectedPerkIds[4] === rune.id || currentPage.selectedPerkIds[5] === rune.id) && 'selected'" @click="selectSecondaryRune(rune.id)" class="rune" :style="getRuneIconStyle(rune)"><span class="offline-rune-label">{{ rune.name }}</span></div>
+                    <div v-for="(slot, idx) in treeSlots(currentPage.subStyleId).slice(1)" class="slot">
+                        <div v-for="rune in slot.runes" :title="rune.name" :class="(currentPage.selectedPerkIds[4] === rune.id || currentPage.selectedPerkIds[5] === rune.id) && 'selected'" @click="selectSecondaryRune(rune.id)" class="rune" :style="getRuneIconStyle(rune)"><span v-if="!runeIcon(rune)" class="offline-rune-label">{{ rune.name }}</span></div>
                     </div>
                 </div>
 
                 <span class="section-header">STAT MODS</span>
                 <div class="tree-runes">
-                    <!-- For every tree in the stats. IDs are hardcoded since they are not in the json. -->
+                    <!-- The stat shard rows, from the client's rune data. -->
                     <div
-                        v-for="(opts, idx) in [[5008, 5005, 5007], [5008, 5002, 5003], [5001, 5002, 5003]]"
+                        v-for="(opts, idx) in statRows"
                         class="slot">
                         <div
                             v-for="option in opts"
@@ -48,6 +48,7 @@
                             :class="currentPage.selectedPerkIds[6 + idx] === option && 'selected'"
                             @click="selectStatRune(idx, option)"
                             :title="getStatDescription(option)"
+                            :style="getRuneIconStyle(statRune(option) || {})"
                             >
                             <span style="padding-top: 180px">{{ getStatDescription(option) }}</span>
                         </div>

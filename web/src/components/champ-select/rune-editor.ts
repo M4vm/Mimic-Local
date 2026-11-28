@@ -3,25 +3,37 @@ import { Component, Prop } from "vue-property-decorator";
 import { default as ChampSelect, RunePage } from "./champ-select";
 import Root from "../root/root";
 
+interface Rune {
+    id: number;
+    name: string;
+    icon: string;
+}
+
 interface RuneSlot {
-    runes: {
-        id: number;
-    }[];
+    runes: Rune[];
 }
 
 interface RuneTree {
     id: number;
+    name: string;
+    icon: string;
     slots: RuneSlot[];
+    statSlots: RuneSlot[];
 }
 
+// Short labels for the stat shards; anything else falls back to the client's name.
 const STAT_DESCRIPTIONS: { [key: number]: string } = {
-    5008: "AP/AD",
-    5005: "ATKSPD",
-    5007: "CDR",
-    5002: "ARMOR",
-    5003: "MR",
-    5001: "HP"
+    5008: "Adaptive",
+    5005: "Atk speed",
+    5007: "Haste",
+    5010: "Move speed",
+    5001: "Scaling HP",
+    5011: "Health",
+    5013: "Tenacity"
 };
+
+// Current stat shard rows, used only if the client data has none.
+const DEFAULT_STAT_ROWS = [[5008, 5005, 5007], [5008, 5010, 5001], [5011, 5013, 5001]];
 
 @Component({})
 export default class RuneEditor extends Vue {
@@ -49,8 +61,20 @@ export default class RuneEditor extends Vue {
     /**
      * @returns the rune tree for the specified id
      */
-    getRuneTree(id: number) {
+    getRuneTree(id: number): RuneTree | undefined {
         return this.runes.filter(x => x.id === id)[0];
+    }
+
+    /** @returns the regular rows of the tree, or none while the data loads. */
+    treeSlots(id: number): RuneSlot[] {
+        const tree = this.getRuneTree(id);
+        return tree ? tree.slots : [];
+    }
+
+    /** @returns the stat shard rows, as ids, from the client data when it has them. */
+    get statRows(): number[][] {
+        const tree = this.runes.filter(x => x.statSlots && x.statSlots.length)[0];
+        return tree ? tree.statSlots.map(slot => slot.runes.map(rune => rune.id)) : DEFAULT_STAT_ROWS;
     }
 
     /**
@@ -62,7 +86,8 @@ export default class RuneEditor extends Vue {
     selectPrimaryTree(id: number) {
         if (!this.currentPage) return;
         this.currentPage.primaryStyleId = id;
-        this.currentPage.subStyleId = this.runes.filter(x => x.id !== id)[0].id;
+        const secondary = this.runes.filter(x => x.id !== id)[0];
+        if (secondary) this.currentPage.subStyleId = secondary.id;
 
         // Reset all runes except the stat shards.
         this.currentPage.selectedPerkIds = [0, 0, 0, 0, 0, 0, this.currentPage.selectedPerkIds[6], this.currentPage.selectedPerkIds[7], this.currentPage.selectedPerkIds[8]];
@@ -107,8 +132,8 @@ export default class RuneEditor extends Vue {
 
         // Make sure that we are not selecting two runes from the same slot.
         const otherRune = this.currentPage.selectedPerkIds[4 + this.secondaryIndex];
-        const slot = this.getRuneTree(this.currentPage.subStyleId).slots.filter(x => x.runes.filter(x => x.id === id).length !== 0)[0];
-        if (slot.runes.filter(x => x.id === otherRune).length) return;
+        const slot = this.treeSlots(this.currentPage.subStyleId).filter(x => x.runes.filter(x => x.id === id).length !== 0)[0];
+        if (!slot || slot.runes.filter(x => x.id === otherRune).length) return;
 
         this.secondaryIndex = (this.secondaryIndex + 1) % 2;
         this.currentPage.selectedPerkIds[4 + this.secondaryIndex] = id;
@@ -165,17 +190,33 @@ export default class RuneEditor extends Vue {
         this.$parent.runePages = this.$parent.runePages.filter(x => x.id != this.currentPage!.id);
     }
 
-    /**
-     * Rune names and selection remain available offline; artwork uses local fallbacks.
-     */
-    getRuneIconStyle(runeOrStyle: { icon: string }) {
-        return "";
+    /** @returns the rune or tree artwork as a data URL from the client, or "" while it loads. */
+    runeIcon(runeOrStyle: { icon?: string }): string {
+        return runeOrStyle && runeOrStyle.icon ? this.$root.getAssetImage(runeOrStyle.icon) : "";
+    }
+
+    /** @returns a background style showing the rune or tree artwork, once it has loaded. */
+    getRuneIconStyle(runeOrStyle: { icon?: string }) {
+        const image = this.runeIcon(runeOrStyle);
+        return image ? { backgroundImage: "url(" + image + ")" } : {};
+    }
+
+    /** @returns the stat shard rune for an id, for its artwork. */
+    statRune(id: number): Rune | undefined {
+        for (const tree of this.runes) {
+            for (const slot of tree.statSlots || []) {
+                const rune = slot.runes.filter(x => x.id === id)[0];
+                if (rune) return rune;
+            }
+        }
+        return undefined;
     }
 
     /**
      * @return short description of what a stat is
      */
     getStatDescription(id: number) {
-        return STAT_DESCRIPTIONS[id];
+        const rune = this.statRune(id);
+        return STAT_DESCRIPTIONS[id] || (rune && rune.name) || "";
     }
 }

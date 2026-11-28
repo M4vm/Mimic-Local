@@ -351,6 +351,8 @@ export default class ChampSelect extends Vue {
             "summoner.json": "summoner-spells.json",
             "runesReforged.json": "perkstyles.json"
         };
+        if (filename === "runesReforged.json") return this.loadRuneTrees();
+
         const result = await this.$root.request("/lol-game-data/assets/v1/" + (paths[filename] || filename));
         const content = result.status === 200 ? result.content : null;
         const collection = content && content.data && typeof content.data === "object" ? content.data : content;
@@ -358,18 +360,6 @@ export default class ChampSelect extends Vue {
             : content && Array.isArray(content.champions) ? content.champions
             : collection && typeof collection === "object" ? Object.keys(collection).map(key => collection[key]) : [];
         const data: any = {};
-        if (filename === "runesReforged.json") {
-            const trees = content && Array.isArray(content.tree) ? content.tree
-                : content && Array.isArray(content.styles) ? content.styles : [];
-            return trees.map((tree: any) => ({
-                id: tree.id,
-                name: tree.name,
-                icon: "",
-                slots: (tree.slots || []).map((slot: any) => ({
-                    runes: (slot.runes || []).map((rune: any) => ({ id: rune.id, icon: "", name: rune.name }))
-                }))
-            }));
-        }
         rows.forEach((entry: any) => {
             if (!entry || !entry.name) return;
             const id = Number(entry.key != null ? entry.key : entry.id);
@@ -384,6 +374,48 @@ export default class ChampSelect extends Vue {
             }
         });
         return { data };
+    }
+
+    /**
+     * Builds the rune trees from the client's perkstyles.json and perks.json. Each style lists its
+     * rows as bare perk ids ("perks"), so names and icons come from perks.json. The stat shard rows
+     * (type kStatMod) are kept apart from the regular rows.
+     */
+    private async loadRuneTrees(): Promise<any[]> {
+        const [stylesResult, perksResult] = await Promise.all([
+            this.$root.request("/lol-game-data/assets/v1/perkstyles.json"),
+            this.$root.request("/lol-game-data/assets/v1/perks.json")
+        ]);
+
+        const stylesContent = stylesResult.status === 200 ? stylesResult.content : null;
+        const styles: any[] = stylesContent && Array.isArray(stylesContent.styles) ? stylesContent.styles
+            : Array.isArray(stylesContent) ? stylesContent : [];
+
+        const perks: { [id: number]: { name: string, iconPath: string } } = {};
+        if (perksResult.status === 200 && Array.isArray(perksResult.content)) {
+            perksResult.content.forEach((perk: any) => perk && (perks[perk.id] = { name: perk.name, iconPath: perk.iconPath }));
+        }
+
+        const toRune = (entry: any) => {
+            const id = typeof entry === "number" ? entry : entry && entry.id;
+            const perk = perks[id] || {};
+            return { id, name: perk.name || (entry && entry.name) || "", icon: perk.iconPath || "" };
+        };
+
+        return styles
+            .filter(style => style && style.id && Array.isArray(style.slots))
+            .sort((a, b) => a.id - b.id)
+            .map(style => ({
+                id: style.id,
+                name: style.name,
+                icon: style.iconPath || "",
+                slots: style.slots
+                    .filter((slot: any) => slot.type !== "kStatMod")
+                    .map((slot: any) => ({ runes: (slot.perks || slot.runes || []).map(toRune) })),
+                statSlots: style.slots
+                    .filter((slot: any) => slot.type === "kStatMod")
+                    .map((slot: any) => ({ runes: (slot.perks || []).map(toRune) }))
+            }));
     }
 
     /** @returns the square portrait (as a data URL) for a champion, or "" while it loads or if unknown. */
