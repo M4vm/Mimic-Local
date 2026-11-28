@@ -2,14 +2,18 @@
     <div class="socket-state">
         <!-- If no socket, show connection info. -->
         <template v-if="!socket">
-            <h2>Welcome to Mimic!</h2>
-            <p>Enter your computer code to start controlling League from your phone. You can find the code by
-                opening the local Mimic window on your computer. Your phone must be on the same local network.</p>
+            <h1 class="welcome">
+                <span class="eyebrow">Welcome to</span>
+                <span class="title">Mimic Local</span>
+            </h1>
 
-            <code-entry class="code" v-model="code"></code-entry>
-            <input v-if="!hasSavedSession" class="pairing-token" v-model="pairingToken" placeholder="Temporary pairing token from the QR code">
-            <p v-else class="hint">This phone is already approved, so it reconnects without a QR code.</p>
-            <lcu-button class="button" :disabled="!canConnect" @click="connect">Connect!</lcu-button>
+            <!-- The computer code and pairing token come from the QR link, so there is nothing to type here. -->
+            <lcu-button class="button connect" :disabled="!canConnect" @click="connect">Connect!</lcu-button>
+
+            <p class="footer-hint">
+                <template v-if="hasSavedSession">This phone is already approved, so it reconnects without a QR code.</template>
+                <template v-else>Scan the QR code in Mimic on your PC to connect this phone.</template>
+            </p>
         </template>
 
         <!-- Failed getting a public key. Either the computer is offline or the code is incorrect. -->
@@ -64,15 +68,12 @@
 
 <script lang="ts">
     import RiftSocket, { RiftSocketState } from "./rift-socket";
-    import CodeEntry from "./code-entry.vue";
     import { Component, Prop, Vue } from "vue-property-decorator";
     import { getSavedSession } from "@/util/device";
 
     let didFirstMount = false;
 
-    @Component({
-        components: { CodeEntry }
-    })
+    @Component
     export default class SocketState extends Vue {
         @Prop()
         socket: RiftSocket;
@@ -172,8 +173,45 @@
             width 70%
             margin-bottom 30px
 
-        .pairing-token
-            width 70%
-            margin-bottom 20px
-            font-size 18px
+        .welcome
+            display flex
+            flex-direction column
+            align-items center
+            margin 0 0 20px 0
+            font-weight normal
+
+            .eyebrow
+                font-family "LoL Display", serif
+                font-size 46px
+                letter-spacing 0.2em
+                text-transform uppercase
+                color #c8aa6e
+
+            .title
+                margin-top 8px
+                font-family "LoL Header", serif
+                font-size 130px
+                line-height 1.05
+                color #f0e6d3
+
+            // Thin gold rule under the name, like League's own headers.
+            &::after
+                content ""
+                width 280px
+                height 2px
+                margin-top 32px
+                background linear-gradient(to right, transparent, #c8aa6e, transparent)
+
+        .connect
+            margin-top 40px
+
+        // Pinned to the bottom of the screen, under everything else.
+        .footer-hint
+            position absolute
+            left 0
+            right 0
+            bottom calc(env(safe-area-inset-bottom) + 60px)
+            margin 0 60px
+            font-size 44px
+            color #a09b8c
 </style>
