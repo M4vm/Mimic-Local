@@ -8,6 +8,7 @@ import RolePicker from "./role-picker.vue";
 import InviteOverlay from "./invite-overlay.vue";
 import CreateLobby from "./create-lobby.vue";
 import { QueueState } from "../queue/queue";
+import { summonerName } from "../../util/summoner";
 
 /**
  * Represents a member of the lobby. The summoner
@@ -15,7 +16,10 @@ import { QueueState } from "../queue/queue";
  * of the original payload.
  */
 export interface LobbyMember {
-    summoner: { displayName: string, profileIconId: number };
+    summoner: { displayName: string, gameName?: string, tagLine?: string, profileIconId: number };
+    // Present directly on current LCU lobby members.
+    summonerName?: string;
+    summonerIconId?: number;
     allowedInviteOthers: boolean;
     summonerId: number;
     isLeader: boolean;
@@ -106,11 +110,16 @@ export default class Lobby extends Vue {
         const state: LobbyState = result.content;
         for (const member of state.members) {
             member.isLocalMember = false;
-            member.summoner = (await this.$root.request("/lol-summoner/v1/summoners/" + member.summonerId)).content;
+            const summoner = (await this.$root.request("/lol-summoner/v1/summoners/" + member.summonerId)).content || {};
+            // displayName is empty since Riot IDs; normalize it so every view shows the Riot ID name.
+            summoner.displayName = summonerName(summoner, summonerName(member));
+            member.summoner = summoner;
         }
 
         for (const invite of state.invitations) {
-            invite.toSummoner = (await this.$root.request("/lol-summoner/v1/summoners/" + invite.toSummonerId)).content;
+            const toSummoner = (await this.$root.request("/lol-summoner/v1/summoners/" + invite.toSummonerId)).content || {};
+            toSummoner.displayName = summonerName(toSummoner, summonerName(invite, "Invited player"));
+            invite.toSummoner = toSummoner;
         }
 
         // Update localMember to also contain the summoner.

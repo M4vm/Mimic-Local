@@ -22,7 +22,7 @@
                 <div class="invite" v-for="suggestion in suggestions" @click="invite(suggestion.summonerId)">
                     <highlightable>
                         <i class="ion-plus"></i>
-                        <span>{{ suggestion.summonerName }}</span>
+                        <span>{{ suggestion.gameName || suggestion.summonerName }}</span>
                     </highlightable>
                 </div>
             </div>

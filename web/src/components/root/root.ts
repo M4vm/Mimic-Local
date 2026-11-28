@@ -45,6 +45,51 @@ export default class Root extends Vue {
     observers: { matcher: RegExp, handler: (res: Result) => void }[] = [];
     requests: { [key: number]: Function } = {};
 
+    // League images loaded through Conduit as data URLs, shared by every screen.
+    assetImages: { [path: string]: string } = {};
+    // Non-reactive loading state (assigned in created()). Images are large and the phone has to
+    // decrypt each one, so only a few load at a time to keep pick/hover replies from queueing behind them.
+    private assetImageRequests!: { [path: string]: boolean };
+    private assetQueue!: string[];
+    private assetActive!: number;
+
+    created() {
+        this.assetImageRequests = {};
+        this.assetQueue = [];
+        this.assetActive = 0;
+    }
+
+    /**
+     * @returns the data URL for a local League image (e.g. /lol-game-data/assets/...png), or "" while
+     * it loads or if the path is not an allowed image. LCU credentials stay on the PC.
+     */
+    getAssetImage(path: string): string {
+        if (!path || !/^\/lol-game-data\/assets\/[a-zA-Z0-9_./-]+\.(png|jpe?g|webp)$/i.test(path) || path.indexOf("..") !== -1) return "";
+        if (!this.assetImages[path] && !this.assetImageRequests[path]) {
+            this.assetImageRequests[path] = true;
+            this.assetQueue.push(path);
+            // Defer so this getter never starts requests while a component is rendering.
+            setTimeout(() => this.pumpAssetQueue(), 0);
+        }
+        return this.assetImages[path] || "";
+    }
+
+    private pumpAssetQueue() {
+        while (this.assetActive < 4 && this.assetQueue.length > 0 && this.socket) {
+            const path = this.assetQueue.shift()!;
+            this.assetActive++;
+            this.request(path).then(result => {
+                if (result.status === 200 && typeof result.content === "string" && result.content.indexOf("data:image/") === 0) {
+                    Vue.set(this.assetImages, path, result.content);
+                }
+            }).catch(() => undefined).then(() => {
+                delete this.assetImageRequests[path];
+                this.assetActive--;
+                this.pumpAssetQueue();
+            });
+        }
+    }
+
     mounted() {
         setTimeout(() => {
             // Check if this device has a notch (currently only iPhone X+) and is running

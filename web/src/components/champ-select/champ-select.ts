@@ -2,6 +2,7 @@ import Vue from "vue";
 import Root, { Result } from "../root/root";
 import { Component } from "vue-property-decorator";
 import { mapBackground, Role, OFFLINE_ICON } from "@/constants";
+import { summonerName } from "@/util/summoner";
 
 import Timer from "./timer.vue";
 import Members from "./members.vue";
@@ -139,13 +140,6 @@ export default class ChampSelect extends Vue {
     // These two are used to map summoner/champion id -> data.
     championDetails: { [id: number]: { id: string, key: string, name: string, squarePortraitPath?: string, iconPath?: string } } = {};
     summonerSpellDetails: { [id: number]: { id: string, key: string, name: string, iconPath?: string } } = {};
-    assetImages: { [path: string]: string } = {};
-    // Non-reactive image loading state (assigned in created()). Images are base64 data URLs that
-    // the phone has to decrypt, so only a few load at a time; otherwise opening the champion picker
-    // queues ~170 large responses ahead of pick/hover replies and the UI appears unresponsive.
-    private assetImageRequests!: { [path: string]: boolean };
-    private assetQueue!: string[];
-    private assetActive!: number;
 
     // Information for the summoner spell overlay.
     pickingSummonerSpell = false;
@@ -159,12 +153,6 @@ export default class ChampSelect extends Vue {
 
     // Information for the reroll bench.
     showingBench = false;
-
-    created() {
-        this.assetImageRequests = {};
-        this.assetQueue = [];
-        this.assetActive = 0;
-    }
 
     mounted() {
         this.loadStatic("champion.json").then(map => {
@@ -232,16 +220,20 @@ export default class ChampSelect extends Vue {
         await Promise.all(newState.myTeam.map(async mem => {
             if (mem.playerType === "BOT") {
                 mem.displayName = (this.championDetails[mem.championId] || { name: "Unknown" }).name + " Bot";
+            } else if (summonerName(mem, "")) {
+                // Current LCU builds include the Riot ID (gameName) on champ select members.
+                mem.displayName = summonerName(mem);
             } else {
-                const summ = (await this.$root.request("/lol-summoner/v1/summoners/" + mem.summonerId)).content;
-                mem.displayName = summ.displayName;
+                // Older builds: look the summoner up. displayName is empty since Riot IDs, so prefer gameName.
+                const summ = mem.summonerId ? (await this.$root.request("/lol-summoner/v1/summoners/" + mem.summonerId)).content : null;
+                mem.displayName = summonerName(summ, "Teammate");
             }
             mem.isFriendly = true;
         }));
 
-        // Give enemy summoners obfuscated names, if we don't know their names
+        // Use enemy names when the client reveals them; otherwise give obfuscated names.
         newState.theirTeam.forEach((mem, idx) => {
-            mem.displayName = "Summoner " + (idx + 1);
+            mem.displayName = summonerName(mem, "Summoner " + (idx + 1));
             mem.isFriendly = false;
         });
 
@@ -408,29 +400,6 @@ export default class ChampSelect extends Vue {
 
     /** Load a League image through the PC backend; LCU credentials stay server-side. */
     public getAssetImage(path: string): string {
-        if (!path || !/^\/lol-game-data\/assets\/[a-zA-Z0-9_./-]+\.(png|jpe?g|webp)$/i.test(path) || path.indexOf("..") !== -1) return "";
-        if (!this.assetImages[path] && !this.assetImageRequests[path]) {
-            this.assetImageRequests[path] = true;
-            this.assetQueue.push(path);
-            // Defer so this getter never starts requests while a component is rendering.
-            setTimeout(() => this.pumpAssetQueue(), 0);
-        }
-        return this.assetImages[path] || "";
-    }
-
-    private pumpAssetQueue() {
-        while (this.assetActive < 4 && this.assetQueue.length > 0) {
-            const path = this.assetQueue.shift()!;
-            this.assetActive++;
-            this.$root.request(path).then(result => {
-                if (result.status === 200 && typeof result.content === "string" && result.content.indexOf("data:image/") === 0) {
-                    Vue.set(this.assetImages, path, result.content);
-                }
-            }).catch(() => undefined).then(() => {
-                delete this.assetImageRequests[path];
-                this.assetActive--;
-                this.pumpAssetQueue();
-            });
-        }
+        return this.$root.getAssetImage(path);
     }
 }

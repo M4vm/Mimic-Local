@@ -2,6 +2,7 @@ import Vue from "vue";
 import Root from "../root/root";
 import { Component } from "vue-property-decorator";
 import { OFFLINE_ICON } from "@/constants";
+import { summonerName, profileIconPath } from "@/util/summoner";
 
 interface Invite {
     invitationId: string;
@@ -32,7 +33,10 @@ export default class Invites extends Vue {
             // Load and queue summoner info.
             const newInvites: Invite[] = result.content;
             for (const invite of newInvites) {
-                invite.fromSummoner = (await this.$root.request("/lol-summoner/v1/summoners/" + invite.fromSummonerId)).content;
+                const fromSummoner = (await this.$root.request("/lol-summoner/v1/summoners/" + invite.fromSummonerId)).content || {};
+                // displayName is empty since Riot IDs; show the Riot ID name instead.
+                fromSummoner.displayName = summonerName(fromSummoner, summonerName(invite, "Someone"));
+                invite.fromSummoner = fromSummoner;
 
                 const queueInfo = await this.$root.request("/lol-game-queues/v1/queues/" + invite.gameConfig.queueId);
                 invite.queueName = queueInfo.content.description;
@@ -84,6 +88,7 @@ export default class Invites extends Vue {
      * @returns the path to the summoner icon for the inviter
      */
     getSummonerIcon(invite: Invite): string {
-        return OFFLINE_ICON;
+        const icon = invite.fromSummoner ? profileIconPath(invite.fromSummoner.profileIconId) : "";
+        return this.$root.getAssetImage(icon) || OFFLINE_ICON;
     }
 }

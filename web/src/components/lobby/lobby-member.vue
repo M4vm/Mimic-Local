@@ -5,7 +5,7 @@
             <div class="texts">
                 <span>
                     <i v-if="member.isLeader" class="ion-ribbon-b"></i>
-                    {{ member.summoner.displayName }}
+                    {{ name }}
                 </span>
 
                 <!-- Positions subtitle. Only shown for other players. -->
@@ -43,6 +43,7 @@
     import { POSITION_NAMES, roleImage as constantRoleImage } from "../../constants";
     import Root from "../root/root";
     import { OFFLINE_ICON } from "@/constants";
+    import { summonerName, profileIconPath } from "@/util/summoner";
 
     @Component
     export default class LobbyMemberComponent extends Vue {
@@ -58,7 +59,13 @@
         showModeration: boolean;
 
         get summonerIcon(): string {
-            return OFFLINE_ICON;
+            const summoner = this.member.summoner;
+            const iconId = summoner && typeof summoner.profileIconId === "number" ? summoner.profileIconId : this.member.summonerIconId;
+            return this.$root.getAssetImage(profileIconPath(iconId)) || OFFLINE_ICON;
+        }
+
+        get name(): string {
+            return summonerName(this.member.summoner, summonerName(this.member));
         }
 
         get positions(): string {
