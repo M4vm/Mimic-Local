@@ -91,10 +91,13 @@ export default class ChampionPicker extends Vue {
 
         const allActions = (<ChampSelectAction[]>[]).concat(...this.state.actions);
         const bannedChamps = allActions.filter(x => x.type === "ban" && x.completed).map(x => x.championId);
-        const clientSelectable = isCurrentlyBanning ? this.bannableChampions : this.pickableChampions;
-        // Some LCU builds omit these helper endpoints. Keep search usable from the
-        // local champion catalog and let the LCU validate the eventual action.
-        const selectable = (clientSelectable.length ? clientSelectable : Object.keys(this.$parent.championDetails).map(Number))
+        // The client's lists can hold placeholders: during your own ban turn bannable-champion-ids is
+        // just [-1] ("no ban"), and the full list only comes back after you ban. Ignore those ids, and
+        // without any real ones fall back to every Summoner's Rift champion (you can ban champions you
+        // do not own); the client still validates the action. Mode-only copies (ids 10000+) are left out.
+        const clientSelectable = (isCurrentlyBanning ? this.bannableChampions : this.pickableChampions).filter(id => id > 0);
+        const allChampions = Object.keys(this.$parent.championDetails).map(Number).filter(id => id > 0 && id < 10000);
+        const selectable = (clientSelectable.length ? clientSelectable : allChampions)
             .filter(x => bannedChamps.indexOf(x) === -1);
 
         return selectable
