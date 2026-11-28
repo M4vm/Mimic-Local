@@ -4,7 +4,16 @@
         Title="Mimic Local" Width="380" SizeToContent="Height" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" Style="{StaticResource WindowStyle}"
         TextOptions.TextFormattingMode="Display" Closing="Window_Closing">
-    <StackPanel Margin="24,24,24,16">
+    <!-- No system title bar: the top strip is the drag area and holds minimize and close. -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="40" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Grid>
+    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal" Margin="0,8,8,0" Panel.ZIndex="1">
+        <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize" ToolTip="Minimize" AutomationProperties.Name="Minimize"/>
+        <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" Click="Quit" ToolTip="Quit Mimic" AutomationProperties.Name="Quit Mimic" Margin="4,0,0,0"/>
+    </StackPanel>
+    <StackPanel Margin="24,40,24,16">
         <!-- Header: logo, name and version, live status. -->
         <Grid>
             <Grid.ColumnDefinitions>
@@ -76,4 +85,5 @@
             </StackPanel>
         </Button>
     </StackPanel>
+    </Grid>
 </Window>

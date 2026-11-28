@@ -23,6 +23,7 @@ namespace Conduit
         public MainWindow()
         {
             InitializeComponent();
+            WindowHelper.UseRoundedCorners(this);
             LogoImage.Source = LoadLogo();
             VersionText.Text = "Version " + Program.VERSION;
 
@@ -149,6 +150,17 @@ namespace Conduit
         private void OpenDebug(object sender, RoutedEventArgs e)
         {
             CurrentApp.ShowDebugWindow();
+        }
+
+        private void Minimize(object sender, RoutedEventArgs e)
+        {
+            WindowState = WindowState.Minimized;
+        }
+
+        /** The close button exits Mimic entirely (stops the local server and leaves the tray). */
+        private void Quit(object sender, RoutedEventArgs e)
+        {
+            Application.Current.Shutdown();
         }
 
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)

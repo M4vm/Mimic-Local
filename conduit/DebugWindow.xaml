@@ -1,178 +1,253 @@
 <Window x:Class="Conduit.DebugWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Mimic Local — Debug" Width="660" Height="820" MinWidth="520" MinHeight="480"
+        Title="Mimic Local — Debug" Width="1120" Height="760" MinWidth="980" MinHeight="720"
         WindowStartupLocation="CenterScreen" Style="{StaticResource WindowStyle}"
         TextOptions.TextFormattingMode="Display" Closing="Window_Closing">
+    <!-- No system title bar: the top strip is the drag area and holds the title, minimize and close. -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="48" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
     <Window.Resources>
         <!--
             Every key/value card shares these columns, so labels and values line up from card to card:
             status dot, label, value, action.
         -->
         <GridLength x:Key="DotColumn">16</GridLength>
-        <GridLength x:Key="KeyColumn">168</GridLength>
+        <GridLength x:Key="KeyColumn">136</GridLength>
+
+        <!-- Denser than the shared card so the whole window fits without scrolling. -->
+        <Style x:Key="DebugCard" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Padding" Value="16"/>
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style x:Key="CardTitle" TargetType="TextBlock" BasedOn="{StaticResource SectionHeader}">
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style x:Key="DebugKey" TargetType="TextBlock" BasedOn="{StaticResource Key}">
+            <Setter Property="Margin" Value="0,4,12,4"/>
+        </Style>
+        <Style x:Key="DebugValue" TargetType="TextBox" BasedOn="{StaticResource Value}">
+            <Setter Property="Margin" Value="-2,4,0,4"/>
+        </Style>
+        <Style x:Key="DebugDot" TargetType="Ellipse" BasedOn="{StaticResource Dot}">
+            <Setter Property="Margin" Value="0,10,0,0"/>
+        </Style>
+        <Style x:Key="RowButton" TargetType="Button" BasedOn="{StaticResource SmallButton}">
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Margin" Value="12,2,0,2"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
     </Window.Resources>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="24,24,24,8">
 
-            <!-- Status -->
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="Status" Style="{StaticResource SectionHeader}" Margin="0,0,0,12"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource DotColumn}"/>
-                            <ColumnDefinition Width="{StaticResource KeyColumn}"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
 
-                        <Ellipse x:Name="ServerDot" Style="{StaticResource Dot}"/>
-                        <TextBlock Grid.Column="1" Text="Local server" Style="{StaticResource Key}"/>
-                        <TextBox x:Name="ServerValue" Grid.Column="2" Style="{StaticResource Value}"/>
-
-                        <Ellipse x:Name="LeagueDot" Grid.Row="1" Style="{StaticResource Dot}"/>
-                        <TextBlock Grid.Row="1" Grid.Column="1" Text="League client" Style="{StaticResource Key}"/>
-                        <TextBox x:Name="LeagueValue" Grid.Row="1" Grid.Column="2" Style="{StaticResource Value}"/>
-
-                        <Ellipse x:Name="LcuDot" Grid.Row="2" Style="{StaticResource Dot}"/>
-                        <TextBlock Grid.Row="2" Grid.Column="1" Text="League API" Style="{StaticResource Key}"/>
-                        <TextBox x:Name="LcuValue" Grid.Row="2" Grid.Column="2" Style="{StaticResource Value}"/>
-
-                        <Ellipse x:Name="RelayDot" Grid.Row="3" Style="{StaticResource Dot}"/>
-                        <TextBlock Grid.Row="3" Grid.Column="1" Text="Phone relay" Style="{StaticResource Key}"/>
-                        <TextBox x:Name="RelayValue" Grid.Row="3" Grid.Column="2" Style="{StaticResource Value}"/>
-
-                        <TextBlock Grid.Row="4" Grid.Column="1" Text="Last service error" Style="{StaticResource Key}"/>
-                        <TextBox x:Name="ServiceErrorValue" Grid.Row="4" Grid.Column="2" Style="{StaticResource Value}"
-                                 FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{StaticResource SecondaryBrush}"/>
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <!-- Connection -->
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="Connection" Style="{StaticResource SectionHeader}" Margin="0,0,0,12"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource DotColumn}"/>
-                            <ColumnDefinition Width="{StaticResource KeyColumn}"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-
-                        <TextBlock Grid.Column="1" Text="Phone address" Style="{StaticResource Key}"/>
-                        <TextBox x:Name="PhoneUrlValue" Grid.Column="2" Style="{StaticResource Value}"/>
-                        <Button Grid.Column="3" Content="Copy" Style="{StaticResource SmallButton}" Click="CopyPhoneUrl" Margin="12,0,0,0" VerticalAlignment="Top"/>
-
-                        <TextBlock Grid.Row="1" Grid.Column="1" Text="Pairing link" Style="{StaticResource Key}"/>
-                        <TextBox x:Name="PairingLinkValue" Grid.Row="1" Grid.Column="2" Style="{StaticResource Value}"
-                                 FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{StaticResource SecondaryBrush}"/>
-                        <Button Grid.Row="1" Grid.Column="3" Content="Copy" Style="{StaticResource SmallButton}" Click="CopyPairingLink" Margin="12,0,0,0" VerticalAlignment="Top"/>
-
-                        <TextBlock Grid.Row="2" Grid.Column="1" Text="Access code" Style="{StaticResource Key}"/>
-                        <TextBox x:Name="CodeValue" Grid.Row="2" Grid.Column="2" Style="{StaticResource Value}" FontFamily="{StaticResource MonoFont}"/>
-
-                        <TextBlock Grid.Row="3" Grid.Column="1" Text="Pairing token" Style="{StaticResource Key}"/>
-                        <TextBox x:Name="TokenValue" Grid.Row="3" Grid.Column="2" Style="{StaticResource Value}"/>
-                        <Button Grid.Row="3" Grid.Column="3" Content="New token" Style="{StaticResource SmallButton}" Click="NewPairingToken" Margin="12,0,0,0" VerticalAlignment="Top"
-                                ToolTip="Issue a new pairing token and QR code. Connected phones stay connected"/>
-
-                        <TextBlock Grid.Row="4" Grid.Column="1" Text="This PC" Style="{StaticResource Key}"/>
-                        <TextBox x:Name="LocalUrlValue" Grid.Row="4" Grid.Column="2" Style="{StaticResource Value}"/>
-
-                        <TextBlock Grid.Row="5" Grid.Column="1" Text="Network name" Style="{StaticResource Key}"/>
-                        <TextBox x:Name="MdnsValue" Grid.Row="5" Grid.Column="2" Style="{StaticResource Value}"/>
-
-                        <TextBlock Grid.Row="6" Grid.Column="1" Text="Other addresses" Style="{StaticResource Key}"/>
-                        <TextBox x:Name="OtherAddressesValue" Grid.Row="6" Grid.Column="2" Style="{StaticResource Value}"/>
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <!-- Connected devices -->
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <TextBlock Text="Connected devices" Style="{StaticResource SectionHeader}"/>
-                        <TextBlock x:Name="DevicesCount" Text="0" Style="{StaticResource Count}"/>
-                    </StackPanel>
-                    <StackPanel x:Name="ConnectedDevicesPanel"/>
-                    <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,16,0,16"/>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Content="Forget approved devices" Style="{StaticResource SmallButton}" Click="ForgetDevices"
-                                Margin="12,0,0,0" ToolTip="Each phone will need to be approved again on this PC"/>
-                        <TextBlock x:Name="ApprovedDevicesText" Style="{StaticResource Body}" Foreground="{StaticResource SecondaryBrush}" VerticalAlignment="Center"/>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
-
-            <!-- Troubleshooting -->
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="Troubleshooting" Style="{StaticResource SectionHeader}" Margin="0,0,0,12"/>
-                    <TextBlock x:Name="TroubleshootingText" Style="{StaticResource Body}" Foreground="{StaticResource SecondaryBrush}"/>
-                </StackPanel>
-            </Border>
-
-            <!-- Log -->
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,12">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <CheckBox x:Name="FollowLogCheckbox" Content="Follow" IsChecked="True" VerticalAlignment="Center" Margin="0,0,16,0"
-                                      ToolTip="Keep the log scrolled to the newest lines"/>
-                            <Button Content="Copy" Style="{StaticResource SmallButton}" Click="CopyLog" Margin="0,0,8,0"/>
-                            <Button Content="Open folder" Style="{StaticResource SmallButton}" Click="OpenDataFolder"/>
-                        </StackPanel>
-                        <TextBlock Text="Log" Style="{StaticResource SectionHeader}"/>
-                    </DockPanel>
-                    <Border CornerRadius="8" Background="{StaticResource DeepBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
-                        <TextBox x:Name="LogBox" Height="264" IsReadOnly="True" FontFamily="{StaticResource MonoFont}" FontSize="12"
-                                 Background="Transparent" Foreground="{StaticResource SecondaryBrush}" BorderThickness="0"
-                                 Padding="8" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                                 SelectionBrush="{StaticResource GoldBrush}" CaretBrush="{StaticResource TextBrush}" FocusVisualStyle="{x:Null}">
-                            <TextBox.Resources>
-                                <!-- The corner where both scroll bars meet uses the system control color; keep it dark. -->
-                                <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="Transparent"/>
-                            </TextBox.Resources>
-                        </TextBox>
-                    </Border>
-                    <TextBlock x:Name="LogPathText" Margin="0,8,0,0" FontFamily="{StaticResource MonoFont}" FontSize="12"
-                               Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-            </Border>
-
-            <!-- App -->
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="App" Style="{StaticResource SectionHeader}" Margin="0,0,0,12"/>
-                    <CheckBox x:Name="StartOnStartupCheckbox" Content="Launch Mimic when Windows starts" Click="HandleStartupChange" Margin="0,0,0,16"/>
-                    <WrapPanel>
-                        <Button x:Name="RestartServerButton" Content="Restart server" Style="{StaticResource SmallButton}" Click="RestartServer" Margin="0,0,8,8"/>
-                        <Button Content="Open data folder" Style="{StaticResource SmallButton}" Click="OpenDataFolder" Margin="0,0,8,8"/>
-                        <Button Content="Source code" Style="{StaticResource SmallButton}" Click="OpenGithub" Margin="0,0,8,8"/>
-                        <Button Content="Uninstall Conduit" Style="{StaticResource DangerButton}" Click="Uninstall" Margin="0,0,8,8"/>
-                    </WrapPanel>
-                    <TextBlock x:Name="VersionText" Margin="0,8,0,0" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{StaticResource MutedBrush}"/>
-                </StackPanel>
-            </Border>
+        <!-- Title bar -->
+        <TextBlock Text="Debug" Margin="24,0,0,0" VerticalAlignment="Center" FontSize="14" FontWeight="Medium"
+                   Foreground="{StaticResource TextBrush}"/>
+        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal" Margin="0,8,8,0">
+            <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize" ToolTip="Minimize" AutomationProperties.Name="Minimize"/>
+            <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" Click="CloseWindow" ToolTip="Close" AutomationProperties.Name="Close" Margin="4,0,0,0"/>
         </StackPanel>
-    </ScrollViewer>
+
+        <Grid Grid.Row="1" Margin="24,0,24,24">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="520"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left column: status, connection, devices -->
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="16"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="16"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Status -->
+                <Border Style="{StaticResource DebugCard}">
+                    <StackPanel>
+                        <TextBlock Text="Status" Style="{StaticResource CardTitle}"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{StaticResource DotColumn}"/>
+                                <ColumnDefinition Width="{StaticResource KeyColumn}"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <Ellipse x:Name="ServerDot" Style="{StaticResource DebugDot}"/>
+                            <TextBlock Grid.Column="1" Text="Local server" Style="{StaticResource DebugKey}"/>
+                            <TextBox x:Name="ServerValue" Grid.Column="2" Style="{StaticResource DebugValue}"/>
+
+                            <Ellipse x:Name="LeagueDot" Grid.Row="1" Style="{StaticResource DebugDot}"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="League client" Style="{StaticResource DebugKey}"/>
+                            <TextBox x:Name="LeagueValue" Grid.Row="1" Grid.Column="2" Style="{StaticResource DebugValue}"/>
+
+                            <Ellipse x:Name="LcuDot" Grid.Row="2" Style="{StaticResource DebugDot}"/>
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="League API" Style="{StaticResource DebugKey}"/>
+                            <TextBox x:Name="LcuValue" Grid.Row="2" Grid.Column="2" Style="{StaticResource DebugValue}"/>
+
+                            <Ellipse x:Name="RelayDot" Grid.Row="3" Style="{StaticResource DebugDot}"/>
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="Phone relay" Style="{StaticResource DebugKey}"/>
+                            <TextBox x:Name="RelayValue" Grid.Row="3" Grid.Column="2" Style="{StaticResource DebugValue}"/>
+
+                            <TextBlock Grid.Row="4" Grid.Column="1" Text="Last service error" Style="{StaticResource DebugKey}"/>
+                            <TextBox x:Name="ServiceErrorValue" Grid.Row="4" Grid.Column="2" Style="{StaticResource DebugValue}"
+                                     FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{StaticResource SecondaryBrush}"
+                                     TextWrapping="NoWrap" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Connection -->
+                <Border Grid.Row="2" Style="{StaticResource DebugCard}">
+                    <StackPanel>
+                        <TextBlock Text="Connection" Style="{StaticResource CardTitle}"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{StaticResource DotColumn}"/>
+                                <ColumnDefinition Width="{StaticResource KeyColumn}"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Column="1" Text="Phone address" Style="{StaticResource DebugKey}"/>
+                            <TextBox x:Name="PhoneUrlValue" Grid.Column="2" Style="{StaticResource DebugValue}"/>
+                            <Button Grid.Column="3" Content="Copy" Style="{StaticResource RowButton}" Click="CopyPhoneUrl"/>
+
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="Pairing link" Style="{StaticResource DebugKey}"/>
+                            <TextBlock x:Name="PairingLinkValue" Grid.Row="1" Grid.Column="2" Margin="0,4,0,4" FontFamily="{StaticResource MonoFont}"
+                                       FontSize="12" LineHeight="20" Foreground="{StaticResource SecondaryBrush}" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                            <Button Grid.Row="1" Grid.Column="3" Content="Copy" Style="{StaticResource RowButton}" Click="CopyPairingLink"/>
+
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="Access code" Style="{StaticResource DebugKey}"/>
+                            <TextBox x:Name="CodeValue" Grid.Row="2" Grid.Column="2" Style="{StaticResource DebugValue}" FontFamily="{StaticResource MonoFont}"/>
+
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="Pairing token" Style="{StaticResource DebugKey}"/>
+                            <TextBox x:Name="TokenValue" Grid.Row="3" Grid.Column="2" Style="{StaticResource DebugValue}"/>
+                            <Button Grid.Row="3" Grid.Column="3" Content="New token" Style="{StaticResource RowButton}" Click="NewPairingToken"
+                                    ToolTip="Issue a new pairing token and QR code. Connected phones stay connected"/>
+
+                            <TextBlock Grid.Row="4" Grid.Column="1" Text="This PC" Style="{StaticResource DebugKey}"/>
+                            <TextBox x:Name="LocalUrlValue" Grid.Row="4" Grid.Column="2" Style="{StaticResource DebugValue}"/>
+
+                            <TextBlock Grid.Row="5" Grid.Column="1" Text="Network name" Style="{StaticResource DebugKey}"/>
+                            <TextBox x:Name="MdnsValue" Grid.Row="5" Grid.Column="2" Style="{StaticResource DebugValue}"/>
+
+                            <TextBlock Grid.Row="6" Grid.Column="1" Text="Other addresses" Style="{StaticResource DebugKey}"/>
+                            <TextBox x:Name="OtherAddressesValue" Grid.Row="6" Grid.Column="2" Style="{StaticResource DebugValue}"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Connected devices -->
+                <Border Grid.Row="4" Style="{StaticResource DebugCard}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="Connected devices" Style="{StaticResource SectionHeader}"/>
+                            <TextBlock x:Name="DevicesCount" Text="0" Style="{StaticResource Count}"/>
+                        </StackPanel>
+                        <DockPanel DockPanel.Dock="Bottom">
+                            <Button DockPanel.Dock="Right" Content="Forget approved devices" Style="{StaticResource SmallButton}" Click="ForgetDevices"
+                                    Margin="12,0,0,0" ToolTip="Each phone will need to be approved again on this PC"/>
+                            <TextBlock x:Name="ApprovedDevicesText" Style="{StaticResource Body}" Foreground="{StaticResource SecondaryBrush}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <Rectangle DockPanel.Dock="Bottom" Height="1" Fill="{StaticResource LineBrush}" Margin="0,12,0,12"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel x:Name="ConnectedDevicesPanel" VerticalAlignment="Top"/>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- Right column: troubleshooting, log (fills), app -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="16"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="16"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Troubleshooting -->
+                <Border Style="{StaticResource DebugCard}">
+                    <StackPanel>
+                        <TextBlock Text="Troubleshooting" Style="{StaticResource CardTitle}"/>
+                        <TextBlock x:Name="TroubleshootingText" Style="{StaticResource Body}" Foreground="{StaticResource SecondaryBrush}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Log -->
+                <Border Grid.Row="2" Style="{StaticResource DebugCard}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <CheckBox x:Name="FollowLogCheckbox" Content="Follow" IsChecked="True" VerticalAlignment="Center" Margin="0,0,16,0"
+                                          ToolTip="Keep the log scrolled to the newest lines"/>
+                                <Button Content="Copy" Style="{StaticResource SmallButton}" Click="CopyLog" Margin="0,0,8,0"/>
+                                <Button Content="Open folder" Style="{StaticResource SmallButton}" Click="OpenDataFolder"/>
+                            </StackPanel>
+                            <TextBlock Text="Log" Style="{StaticResource SectionHeader}"/>
+                        </DockPanel>
+                        <TextBlock x:Name="LogPathText" DockPanel.Dock="Bottom" Margin="0,8,0,0" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                   Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
+                        <Border CornerRadius="8" Background="{StaticResource DeepBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                            <TextBox x:Name="LogBox" IsReadOnly="True" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                     Background="Transparent" Foreground="{StaticResource SecondaryBrush}" BorderThickness="0"
+                                     Padding="8" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                     SelectionBrush="{StaticResource GoldBrush}" CaretBrush="{StaticResource TextBrush}" FocusVisualStyle="{x:Null}">
+                                <TextBox.Resources>
+                                    <!-- The corner where both scroll bars meet uses the system control color; keep it dark. -->
+                                    <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="Transparent"/>
+                                </TextBox.Resources>
+                            </TextBox>
+                        </Border>
+                    </DockPanel>
+                </Border>
+
+                <!-- App -->
+                <Border Grid.Row="4" Style="{StaticResource DebugCard}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock x:Name="VersionText" DockPanel.Dock="Right" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                       Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="App" Style="{StaticResource SectionHeader}"/>
+                        </DockPanel>
+                        <CheckBox x:Name="StartOnStartupCheckbox" Content="Launch Mimic when Windows starts" Click="HandleStartupChange" Margin="0,0,0,12"/>
+                        <WrapPanel>
+                            <Button x:Name="RestartServerButton" Content="Restart server" Style="{StaticResource SmallButton}" Click="RestartServer" Margin="0,0,8,0"/>
+                            <Button Content="Open data folder" Style="{StaticResource SmallButton}" Click="OpenDataFolder" Margin="0,0,8,0"/>
+                            <Button Content="Source code" Style="{StaticResource SmallButton}" Click="OpenGithub" Margin="0,0,8,0"/>
+                            <Button Content="Uninstall Conduit" Style="{StaticResource DangerButton}" Click="Uninstall"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
 </Window>

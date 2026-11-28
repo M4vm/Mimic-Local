@@ -27,6 +27,8 @@ namespace Conduit
         public DebugWindow()
         {
             InitializeComponent();
+            WindowHelper.UseRoundedCorners(this);
+            WindowHelper.PadWhenMaximized(this, RootGrid);
             StartOnStartupCheckbox.IsChecked = Persistence.LaunchesAtStartup();
             VersionText.Text = "Mimic Local " + Program.VERSION;
             LogPathText.Text = DebugLogger.Global.FilePath;
@@ -60,7 +62,7 @@ namespace Conduit
                     : server.Status == "Starting" ? "Starting…"
                     : server.IsStoppedByUser ? "Stopped" : "Stopped (retrying automatically)");
             SetStatus(LeagueDot, LeagueValue, app.IsLeagueDetected ? "ok" : "bad",
-                (app.IsLeagueDetected ? "Detected" : "Not detected") + " — " + app.LeagueStatus);
+                app.LeagueStatus.TrimEnd('.'));
             SetStatus(LcuDot, LcuValue, app.IsLcuConnected ? "ok" : app.IsLeagueDetected ? "wait" : "bad",
                 app.IsLcuConnected ? "Connected" : "Not connected");
             SetStatus(RelayDot, RelayValue, app.IsHubConnected ? "ok" : running && app.IsLcuConnected ? "wait" : "bad",
@@ -72,7 +74,9 @@ namespace Conduit
             var details = running ? app.Pairing.Current : null;
             var port = server.Port;
             SetText(PhoneUrlValue, details != null && details.Address != null ? "http://" + details.Address + ":" + port : "—");
-            SetText(PairingLinkValue, details != null && details.Url != null ? details.Url : "—");
+            // Trimmed to one line in the window; Copy and the tooltip use the full link.
+            var link = details != null && details.Url != null ? details.Url : "—";
+            if (PairingLinkValue.Text != link) PairingLinkValue.Text = link;
             SetText(CodeValue, Persistence.GetHubCode() ?? "— (created once League connects)");
             if (details != null)
             {
@@ -223,6 +227,10 @@ namespace Conduit
         private void CopyPhoneUrl(object sender, RoutedEventArgs e) => Copy(PhoneUrlValue.Text);
         private void CopyPairingLink(object sender, RoutedEventArgs e) => Copy(PairingLinkValue.Text);
         private void CopyLog(object sender, RoutedEventArgs e) => Copy(LogBox.Text);
+
+        private void Minimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+        private void CloseWindow(object sender, RoutedEventArgs e) => Close();
 
         private async void NewPairingToken(object sender, RoutedEventArgs e)
         {
