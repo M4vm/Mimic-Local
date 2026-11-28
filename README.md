@@ -1,4 +1,4 @@
-![Mimic Logo](assets/mimic-logo.png?raw=true)
+![Mimic Logo](assets/mimic-logo.png)
 
 # Mimic Local
 
@@ -8,7 +8,7 @@ Everything runs on your own PC and Wi-Fi. There is no account and no cloud servi
 
 ## What you can do from your phone
 
-- **Lobby:** create a lobby (Swiftplay, Draft Pick, Ranked Solo/Duo, Ranked Flex, Ranked 5s, ARAM, ARAM: Mayhem), pick roles, invite friends, and start or cancel queue
+- **Lobby:** create a lobby, pick roles, invite friends, and start or cancel queue
 - **Invites and ready check:** accept or decline lobby invites and the ready check
 - **Champion select:** search, hover, pick and ban champions, choose and edit rune pages, pick summoner spells and skins, and reroll or swap from the ARAM bench
 
