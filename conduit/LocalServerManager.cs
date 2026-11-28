@@ -72,7 +72,7 @@ namespace Conduit
 
                 var startInfo = new ProcessStartInfo
                 {
-                    FileName = Environment.GetEnvironmentVariable("MIMIC_NODE") ?? "node",
+                    FileName = FindNode(serviceRoot),
                     Arguments = "\"" + nodeScript + "\"",
                     WorkingDirectory = Path.Combine(serviceRoot, "rift"),
                     UseShellExecute = false,
@@ -201,6 +201,21 @@ namespace Conduit
             {
                 DebugLogger.Global.WriteWarning("Could not check for orphaned local Mimic services: " + ex.Message);
             }
+        }
+
+        /**
+         * Picks the Node.js to run the local service with: MIMIC_NODE if set, then the node.exe
+         * bundled with a release (node\node.exe next to the service), then node from PATH.
+         */
+        private static string FindNode(string serviceRoot)
+        {
+            var configured = Environment.GetEnvironmentVariable("MIMIC_NODE");
+            if (!String.IsNullOrWhiteSpace(configured)) return configured;
+
+            var bundled = Path.Combine(serviceRoot, "node", "node.exe");
+            if (File.Exists(bundled)) return bundled;
+
+            return "node";
         }
 
         private static string FindServiceRoot()

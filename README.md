@@ -12,13 +12,22 @@ Everything runs on your own PC and Wi-Fi. There is no account and no cloud servi
 - **Invites and ready check:** accept or decline lobby invites and the ready check
 - **Champion select:** search, hover, pick and ban champions, choose and edit rune pages, pick summoner spells and skins, and reroll or swap from the ARAM bench
 
-## Requirements
+## Download
 
-- Windows 10 or 11 with League of Legends installed
+1. Download the latest `Mimic-Local-<version>.zip` from [Releases](https://github.com/M4vm/Mimic-Local/releases).
+2. Unzip it somewhere you can write to, such as `Documents\Mimic-Local`. Program Files won't work, because Mimic keeps its server data in that folder.
+3. Run `Conduit.exe`.
+
+Node.js is included in the zip, so there is nothing else to install. You only need Windows 10 or 11 with League of Legends.
+
+## Building from source
+
+### Requirements
+
 - [Node.js](https://nodejs.org) (tested with 24) and [Yarn 1.x](https://classic.yarnpkg.com)
 - Visual Studio 2022 with the **.NET desktop development** workload and the **.NET Framework 4.6.1** targeting pack
 
-## Setup
+### Setup
 
 1. Build the phone interface. The `NODE_OPTIONS` line is needed on Node 17 and newer:
 
@@ -39,6 +48,14 @@ Everything runs on your own PC and Wi-Fi. There is no account and no cloud servi
 3. Open `conduit\Conduit.sln` in Visual Studio and build the **Release** configuration. This also compiles the local server.
 
 4. Run `conduit\bin\Release\Conduit.exe`.
+
+### Making a release
+
+```powershell
+.\scripts\release.ps1
+```
+
+This builds everything, then packages only what's needed to run, with `node.exe` from this PC, into `release\Mimic-Local-<version>.zip`. Upload that zip to a new GitHub release. The database driver is compiled for the installed Node.js, so the bundled `node.exe` must be the same major version. Running the script with `-NodeVersion` downloads a matching official build instead.
 
 ## Connecting your phone
 

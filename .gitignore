@@ -1,3 +1,5 @@
 .idea
 
 *.iml
+# Release packages built by scripts/release.ps1
+release/

@@ -27,11 +27,21 @@ export async function create() {
  * Either inserts the public key in the database, or returns the existing code
  * if it already existed.
  */
-export async function generateCode(pubkey: string): Promise<string> {
+export async function generateCode(pubkey: string, preferred?: string): Promise<string> {
     if (!database) throw new Error("Database not loaded yet.");
 
     const existing = await database.get(`SELECT * FROM conduit_instances WHERE public_key = ? LIMIT 1`, pubkey);
     if (existing) return existing.code;
+
+    // Keep the code Conduit already has (e.g. after moving to a new install folder), so phones
+    // paired with it keep working, as long as no other key uses it.
+    if (preferred && /^\d{6}$/.test(preferred)) {
+        const taken = await database.get(`SELECT COUNT(*) as count FROM conduit_instances WHERE code = ?`, preferred);
+        if (taken.count === 0) {
+            await database.run(`INSERT INTO conduit_instances VALUES (?, ?)`, preferred, pubkey);
+            return preferred;
+        }
+    }
 
     let code: string;
     while (true) {

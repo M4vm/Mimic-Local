@@ -71,11 +71,15 @@ namespace Conduit
                     reconnectCancellationTokenSource = null;
                 }
 
-                // Register locally. No account, JWT, or remote session is involved.
-                if (Persistence.GetHubCode().IsNullOrEmpty())
+                // Register locally on every connect. No account, JWT, or remote session is involved.
+                // The service's database lives in its install folder while the code is kept in
+                // %APPDATA%, so a new install (e.g. an unzipped release) would not know the code;
+                // registering again with it lets the service keep it, or hands out a new one.
                 {
-                    DebugLogger.Global.WriteMessage("Requesting a local pairing code...");
-                    var payload = "{\"pubkey\":\"" + CryptoHelpers.ExportPublicKey() + "\"}";
+                    var storedCode = (Persistence.GetHubCode() ?? "").Trim();
+                    DebugLogger.Global.WriteMessage(storedCode.IsNullOrEmpty() ? "Requesting a local pairing code..." : "Registering with the local Mimic service...");
+                    var payload = "{\"pubkey\":\"" + CryptoHelpers.ExportPublicKey() + "\""
+                        + (storedCode.IsNullOrEmpty() ? "" : ",\"code\":\"" + storedCode.Trim() + "\"") + "}";
                     var request = new HttpRequestMessage(HttpMethod.Post, Program.HUB + "/register");
                     request.Headers.Add("X-Mimic-Control-Token", app.LocalServer.ControlToken);
                     request.Content = new System.Net.Http.StringContent(payload, System.Text.Encoding.UTF8, "application/json");
@@ -83,8 +87,12 @@ namespace Conduit
                     var response = SimpleJson.DeserializeObject<dynamic>(await responseBlob.Content.ReadAsStringAsync());
                     if (!response["ok"]) throw new Exception("Could not receive a local pairing code");
 
-                    Persistence.SetHubCode(response["code"]);
-                    DebugLogger.Global.WriteMessage("Received local pairing code.");
+                    string code = response["code"];
+                    if (code != storedCode)
+                    {
+                        Persistence.SetHubCode(code);
+                        DebugLogger.Global.WriteMessage(storedCode.IsNullOrEmpty() ? "Received local pairing code." : "The local Mimic service assigned a new pairing code.");
+                    }
                 }
 
                 if (stopping || !league.IsConnected) return;

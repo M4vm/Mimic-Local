@@ -58,7 +58,9 @@ app.post("/register", async (req, res) => {
         return res.status(400).json({ ok: false, error: "Invalid public key." });
 
     // Generate a new unique code.
-    const code = await db.generateCode(req.body.pubkey);
+    // Conduit sends the code it remembers, if any, so it survives a new install folder.
+    const preferred = typeof req.body.code === "string" ? req.body.code : undefined;
+    const code = await db.generateCode(req.body.pubkey, preferred);
     console.log("[+] New Conduit registered. Code: " + code);
 
     // The code is local pairing state, not a Mimic account or remote credential.
