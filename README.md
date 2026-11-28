@@ -1,5 +1,7 @@
 ![Mimic Logo](assets/mimic-local-logo-small.png)
 
+---
+
 Control your League of Legends client from your phone: create lobbies, queue, accept matches and go through champion select without sitting at your PC.
 
 Everything runs on your own PC and Wi-Fi. There is no account and no cloud service, and your League login never leaves the PC. This is a fork of [Mimic](https://github.com/molenzwiebel/Mimic), changed to run fully locally and updated with some qol features.
