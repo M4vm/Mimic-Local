@@ -4,6 +4,9 @@ import { Component, Prop } from "vue-property-decorator";
 import { default as ChampSelect, ChampSelectState, ChampSelectMember, ChampSelectAction, SwapContract } from "./champ-select";
 import { POSITION_NAMES, OFFLINE_ICON, Role, roleImage } from "@/constants";
 
+// Arena team names, in seat order, as the League client shows them in champion select.
+const ARENA_TEAM_NAMES = ["Poro", "Minion", "Scuttle", "Krug", "Raptor", "Sentinel", "Wolf", "Gromp"];
+
 @Component
 export default class Members extends Vue {
     $root: Root;
@@ -14,6 +17,31 @@ export default class Members extends Vue {
 
     // The teammate whose swap menu is open, or -1.
     swapMenuCell = -1;
+
+    /**
+     * @returns the teams to show. Arena puts every player in one list, so it is split into the
+     * client's small teams (seats 0-2, 3-5, ... in Arena 3x6; pairs in duo Arena), with the local
+     * player's team first and the others named like in the League client.
+     */
+    get teamSections(): { key: string, name: string, members: ChampSelectMember[] }[] {
+        if (!this.$parent.isArena) return [{ key: "mine", name: "Your Team", members: this.state.myTeam }];
+
+        const size = this.$parent.arenaTeamSize;
+        const teams: { [index: number]: ChampSelectMember[] } = {};
+        this.state.myTeam.forEach(member => {
+            const index = Math.floor(member.cellId / size);
+            (teams[index] = teams[index] || []).push(member);
+        });
+
+        const mine = Math.floor(this.state.localPlayer.cellId / size);
+        return Object.keys(teams).map(Number)
+            .sort((a, b) => (a === mine ? -1 : b === mine ? 1 : a - b))
+            .map(index => ({
+                key: "team" + index,
+                name: index === mine ? "Your Team" : (ARENA_TEAM_NAMES[index] || "Team " + (index + 1)),
+                members: teams[index].sort((a, b) => a.cellId - b.cellId)
+            }));
+    }
 
     /** @returns the role swap with the teammate in the cell, if the client offers one */
     positionSwap(cellId: number): SwapContract | undefined {

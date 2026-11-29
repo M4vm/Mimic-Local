@@ -16,9 +16,16 @@ import SkinPicker from "./skin-picker.vue";
 import { loadRuneTrees } from "@/util/runes";
 import MagicBackground from "../../static/magic-background.jpg";
 import BraveryIcon from "../../static/bravery.png";
+import NoBanIcon from "../../static/no-ban.png";
 
 // Arena's Bravery option: the client picks a random champion for you, for bonus gold.
 export const BRAVERY_CHAMPION_ID = -3;
+
+// "None": ban nothing. The client offers it first in the ban list.
+export const NO_BAN_CHAMPION_ID = -1;
+
+// Arena queues with teams of three, from the League client's champion select (others use pairs).
+const ARENA_TRIO_QUEUES = [1740, 1750, 1751, 1753, 1756, 1759, 1762, 1765];
 
 export interface ChampSelectMember {
     assignedPosition: Role | ""; // blind pick has no role
@@ -94,6 +101,7 @@ export interface GameflowState {
     map: { id: number };
     gameData: {
         queue: {
+            id?: number;
             gameMode: string;
             gameTypeConfig: {
                 reroll: boolean;
@@ -179,6 +187,7 @@ export default class ChampSelect extends Vue {
             Object.keys(map.data || {}).forEach(x => Vue.set(details, +map.data[x].key, map.data[x]));
             // Named so Bravery shows up in search and next to players who chose it.
             Vue.set(details, BRAVERY_CHAMPION_ID, { id: "Bravery", key: String(BRAVERY_CHAMPION_ID), name: "Bravery" });
+            Vue.set(details, NO_BAN_CHAMPION_ID, { id: "None", key: String(NO_BAN_CHAMPION_ID), name: "None" });
             this.championDetails = details;
         });
 
@@ -432,6 +441,7 @@ export default class ChampSelect extends Vue {
     /** @returns the square portrait (as a data URL) for a champion, or "" while it loads or if unknown. */
     public getChampionImage(id: number): string {
         if (id === BRAVERY_CHAMPION_ID) return BraveryIcon;
+        if (id === NO_BAN_CHAMPION_ID) return NoBanIcon;
         const champ = this.championDetails[id];
         if (!champ) return "";
         return this.getAssetImage(champ.squarePortraitPath || champ.iconPath || "");
@@ -440,6 +450,12 @@ export default class ChampSelect extends Vue {
     /** @returns whether this champion select is for Arena, the only mode with Bravery */
     get isArena(): boolean {
         return !!(this.gameflowState && this.gameflowState.gameData.queue.gameMode === "CHERRY");
+    }
+
+    /** @returns players per Arena team: three in the trio queues (like Arena 3x6), two otherwise, as in the client */
+    get arenaTeamSize(): number {
+        const queueId = this.gameflowState ? this.gameflowState.gameData.queue.id : 0;
+        return ARENA_TRIO_QUEUES.indexOf(queueId || 0) !== -1 ? 3 : 2;
     }
 
     /** @returns an inline background style showing the specified local League image, with a placeholder while it loads. */
