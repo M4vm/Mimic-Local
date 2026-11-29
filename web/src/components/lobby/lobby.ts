@@ -108,6 +108,9 @@ export default class Lobby extends Vue {
     editingSlot = -1;
     creatingLobby = false;
 
+    // Counts lobby updates, so a slow older one never overwrites a newer one.
+    lobbyUpdate = 0;
+
     mounted() {
         // Start observing the lobby.
         this.$root.observe("/lol-lobby/v2/lobby", this.handleLobbyChange.bind(this));
@@ -130,6 +133,9 @@ export default class Lobby extends Vue {
      * initializing class properties."
      */
     handleLobbyChange = async function(this: Lobby, result: Result) {
+        // Lookups below take a while, so a newer update can finish first. Only the newest one is applied.
+        const update = ++this.lobbyUpdate;
+
         if (result.status !== 200) {
             this.state = null;
             this.creatingLobby = false;
@@ -158,10 +164,13 @@ export default class Lobby extends Vue {
 
         // Load queue/map info.
         const queueInfo = await this.$root.request("/lol-game-queues/v1/queues/" + state.gameConfig.queueId);
-        this.queueName = queueInfo.content.description;
-
         const mapInfo = await this.$root.request("/lol-maps/v1/map/" + state.gameConfig.mapId);
-        this.mapName = mapInfo.content.name;
+
+        // A newer update arrived while this one was loading: drop this one so it can't bring back an old lobby.
+        if (update !== this.lobbyUpdate) return;
+
+        this.queueName = (queueInfo.content || {}).description || "";
+        this.mapName = (mapInfo.content || {}).name || "";
 
         // Propagate changes.
         this.state = state;

@@ -24,6 +24,11 @@ export interface Result {
 // Type 3: a response to an info request. Format: [3, conduit_version, machine_name]
 type WebsocketMessage = [1, string, number, any] | [2, number, number, any] | [3, string, string];
 
+// How long a request may wait for its answer before it resolves with status 0.
+const REQUEST_TIMEOUT_MS = 20000;
+// How long the connection check after the phone wakes up waits before reconnecting.
+const CONNECTION_CHECK_MS = 4000;
+
 @Component({
     components: {
         lobby: Lobby,
@@ -46,6 +51,10 @@ export default class Root extends Vue {
     private reconnectCode: string | null = null;
     private reconnectAttempts = 0;
     private reconnectTimer: any = null;
+    // The Conduit code of the current connection, and whether a connection check is running.
+    private socketCode = "";
+    // Set while checking that the connection still answers; called when the answer arrives.
+    private connectionCheck: (() => void) | null = null;
 
     idCounter = 0;
     observers: { matcher: RegExp, handler: (res: Result) => void }[] = [];
@@ -98,9 +107,14 @@ export default class Root extends Vue {
 
     mounted() {
         // Phones drop the connection while the browser is in the background; pick it up again on return.
-        document.addEventListener("visibilitychange", () => {
-            if (document.visibilityState === "visible" && !this.socket && this.reconnectCode) this.scheduleReconnect(true);
-        });
+        // A connection can also die silently while the phone sleeps, so check that it still answers.
+        const resume = () => {
+            if (document.visibilityState !== "visible") return;
+            if (!this.socket && this.reconnectCode) this.scheduleReconnect(true);
+            else if (this.socket && this.connected) this.checkConnection();
+        };
+        document.addEventListener("visibilitychange", resume);
+        window.addEventListener("online", resume);
 
         setTimeout(() => {
             // Check if this device has a notch (currently only iPhone X+) and is running
@@ -183,12 +197,72 @@ export default class Root extends Vue {
      * completes. Note that this promise will never be rejected, even for non-200
      * responses.
      */
-    request(path: string, method: string = "GET", body?: string): Promise<Result> {
+    request(path: string, method: string = "GET", body?: string, timeoutMs = REQUEST_TIMEOUT_MS): Promise<Result> {
         return new Promise(resolve => {
+            // Without a connection, or when no answer comes, resolve with status 0 instead of waiting forever.
+            if (!this.socket) return resolve({ status: 0, content: null });
+
             const id = this.idCounter++;
-            this.socket!.send(JSON.stringify([MobileOpcode.REQUEST, id, path, method, body]));
-            this.requests[id] = resolve;
+            const timer = setTimeout(() => {
+                if (!this.requests[id]) return;
+                delete this.requests[id];
+                resolve({ status: 0, content: null });
+            }, timeoutMs);
+            this.requests[id] = (result: Result) => {
+                clearTimeout(timer);
+                resolve(result);
+            };
+            this.socket.send(JSON.stringify([MobileOpcode.REQUEST, id, path, method, body]));
         });
+    }
+
+    /**
+     * Checks that the connection still answers, e.g. after the phone slept. If it doesn't, drops it
+     * and reconnects, since phones often lose the connection without the page being told.
+     */
+    private checkConnection() {
+        const socket = this.socket;
+        if (!socket || this.connectionCheck) return;
+
+        // Ask for the version: Conduit answers it right away, even when League is busy or closed.
+        const timer = setTimeout(() => {
+            this.connectionCheck = null;
+            if (this.socket === socket) this.dropConnection(socket);
+        }, CONNECTION_CHECK_MS);
+        this.connectionCheck = () => {
+            clearTimeout(timer);
+            this.connectionCheck = null;
+        };
+        socket.send("[" + MobileOpcode.VERSION + "]");
+    }
+
+    /** Abandons a dead connection and reconnects with the saved token. */
+    private dropConnection(socket: RiftSocket) {
+        if (this.socket !== socket) return;
+        this.socket = null; // the old socket's close handler then ignores it
+        this.connected = false;
+        this.connecting = false;
+        this.resetPending();
+        socket.close();
+
+        if (getSavedSession(this.socketCode)) {
+            this.reconnectCode = this.socketCode;
+            this.reconnectAttempts = 0;
+            this.scheduleReconnect(true);
+        } else {
+            this.showNotification("Connection to host closed.");
+        }
+    }
+
+    /**
+     * Forgets the lost connection's requests and subscriptions. Waiting requests resolve with status 0;
+     * every screen subscribes again when it is shown on the new connection.
+     */
+    private resetPending() {
+        const waiting = this.requests;
+        this.requests = {};
+        this.observers = [];
+        Object.keys(waiting).forEach(id => waiting[+id]({ status: 0, content: null }));
     }
 
     /**
@@ -209,7 +283,10 @@ export default class Root extends Vue {
             delete this.requests[data[1] as number];
         }
 
-        if (data[0] === MobileOpcode.VERSION_RESPONSE) {
+        if (data[0] === MobileOpcode.VERSION_RESPONSE && this.connectionCheck) {
+            // The connection check got its answer: still connected, nothing to show.
+            this.connectionCheck();
+        } else if (data[0] === MobileOpcode.VERSION_RESPONSE) {
             this.showNotification("Connected to " + data[2]);
             this.setPeerVersion(<string>data[1]);
         }
@@ -228,6 +305,7 @@ export default class Root extends Vue {
      */
     private connect(code: string, pairingToken: string, retrying = false) {
         this.cancelReconnect();
+        if (this.connectionCheck) this.connectionCheck(); // a new connection replaces the one being checked
         if (!retrying) this.reconnectAttempts = 0;
         if (this.socket) {
             const old = this.socket;
@@ -247,6 +325,7 @@ export default class Root extends Vue {
         try {
             const socket = new RiftSocket(code, pairingToken ? { pair: pairingToken } : { session: session! });
             this.socket = socket;
+            this.socketCode = code;
 
             socket.onsession = token => saveSession(code, token);
 
@@ -266,6 +345,7 @@ export default class Root extends Vue {
                 const wasConnecting = this.connecting;
                 this.connecting = false;
                 this.connected = false;
+                this.resetPending();
 
                 // The PC refused this phone, so the saved token is useless and a new QR scan is needed.
                 // Keep the socket so the "Connection Denied" screen stays up.

@@ -161,7 +161,11 @@ export default class ChampSelect extends Vue {
     currentRunePage: RunePage | null = null;
 
     skins: SkinItem[] = [];
+    skinsObserved = false;
     pickingSkin = false;
+
+    // Counts champion select updates, so a slow older one never overwrites a newer one.
+    champSelectUpdate = 0;
 
     // These two are used to map summoner/champion id -> data.
     championDetails: { [id: number]: { id: string, key: string, name: string, squarePortraitPath?: string, iconPath?: string } } = {};
@@ -227,6 +231,9 @@ export default class ChampSelect extends Vue {
      * Note: this cannot be an arrow function for various changes. See the lobby component for more info.
      */
     handleChampSelectChange = async function(this: ChampSelect, result: Result) {
+        // Name lookups below take a while, so a newer update can finish first. Only the newest one is applied.
+        const update = ++this.champSelectUpdate;
+
         if (result.status !== 200) {
             this.state = null;
             return;
@@ -244,12 +251,12 @@ export default class ChampSelect extends Vue {
         newState.localPlayer = newState.myTeam.filter(x => x.cellId === newState.localPlayerCellId)[0];
 
         // If we haven't loaded skins before, do so now.
-        if (!this.skins.length) {
+        // Observing also loads them right away; the flag keeps overlapping updates from observing twice.
+        if (!this.skinsObserved) {
+            this.skinsObserved = true;
             const url = `/lol-champions/v1/inventories/${newState.localPlayer.summonerId}/skins-minimal`;
-            this.skins = await this.$root.request(url).then(x => x.content);
-
             this.$root.observe(url, data => {
-                this.skins = data.status === 200 ? data.content : []
+                this.skins = data.status === 200 && Array.isArray(data.content) ? data.content : [];
             });
         }
 
@@ -267,6 +274,9 @@ export default class ChampSelect extends Vue {
             }
             mem.isFriendly = true;
         }));
+
+        // A newer update arrived while this one was loading: drop this one so it can't show an old state.
+        if (update !== this.champSelectUpdate) return;
 
         // Use enemy names when the client reveals them; otherwise give obfuscated names.
         newState.theirTeam.forEach((mem, idx) => {

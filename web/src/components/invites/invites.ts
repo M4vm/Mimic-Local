@@ -22,10 +22,14 @@ export default class Invites extends Vue {
     invites: Invite[] = [];
 
     mounted() {
+        // Lookups below take a while, so a newer update can finish first. Only the newest one is applied.
+        let latest = 0;
         const handleInvitationUpdate = async () => {
+            const update = ++latest;
             const result = await this.$root.request("/lol-lobby/v2/received-invitations");
+            if (update !== latest) return;
 
-            if (result.status !== 200) {
+            if (result.status !== 200 || !Array.isArray(result.content)) {
                 this.invites = [];
                 return;
             }
@@ -39,12 +43,14 @@ export default class Invites extends Vue {
                 invite.fromSummoner = fromSummoner;
 
                 const queueInfo = await this.$root.request("/lol-game-queues/v1/queues/" + invite.gameConfig.queueId);
-                invite.queueName = queueInfo.content.description;
+                invite.queueName = (queueInfo.content || {}).description || "";
 
                 const mapInfo = await this.$root.request("/lol-maps/v1/map/" + invite.gameConfig.mapId);
-                invite.mapName = mapInfo.content.name;
+                invite.mapName = (mapInfo.content || {}).name || "";
             }
 
+            // A newer update arrived while this one was loading: drop this one so old invites don't come back.
+            if (update !== latest) return;
 
             this.invites = newInvites;
         };
