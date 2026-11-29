@@ -15,6 +15,10 @@ import SkinPicker from "./skin-picker.vue";
 
 import { loadRuneTrees } from "@/util/runes";
 import MagicBackground from "../../static/magic-background.jpg";
+import BraveryIcon from "../../static/bravery.png";
+
+// Arena's Bravery option: the client picks a random champion for you, for bonus gold.
+export const BRAVERY_CHAMPION_ID = -3;
 
 export interface ChampSelectMember {
     assignedPosition: Role | ""; // blind pick has no role
@@ -173,6 +177,8 @@ export default class ChampSelect extends Vue {
             // map to { id: data }
             const details: any = {};
             Object.keys(map.data || {}).forEach(x => Vue.set(details, +map.data[x].key, map.data[x]));
+            // Named so Bravery shows up in search and next to players who chose it.
+            Vue.set(details, BRAVERY_CHAMPION_ID, { id: "Bravery", key: String(BRAVERY_CHAMPION_ID), name: "Bravery" });
             this.championDetails = details;
         });
 
@@ -425,9 +431,15 @@ export default class ChampSelect extends Vue {
 
     /** @returns the square portrait (as a data URL) for a champion, or "" while it loads or if unknown. */
     public getChampionImage(id: number): string {
+        if (id === BRAVERY_CHAMPION_ID) return BraveryIcon;
         const champ = this.championDetails[id];
         if (!champ) return "";
         return this.getAssetImage(champ.squarePortraitPath || champ.iconPath || "");
+    }
+
+    /** @returns whether this champion select is for Arena, the only mode with Bravery */
+    get isArena(): boolean {
+        return !!(this.gameflowState && this.gameflowState.gameData.queue.gameMode === "CHERRY");
     }
 
     /** @returns an inline background style showing the specified local League image, with a placeholder while it loads. */

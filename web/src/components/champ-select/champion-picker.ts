@@ -1,6 +1,6 @@
 import Vue from "vue";
 import { Component, Prop, Watch } from "vue-property-decorator";
-import { ChampSelectAction, ChampSelectState, default as ChampSelect } from "./champ-select";
+import { BRAVERY_CHAMPION_ID, ChampSelectAction, ChampSelectState, default as ChampSelect } from "./champ-select";
 import Root from "../root/root";
 import { OFFLINE_ICON } from "@/constants";
 import { matchesSearch } from "@/util/search";
@@ -100,9 +100,13 @@ export default class ChampionPicker extends Vue {
         const selectable = (clientSelectable.length ? clientSelectable : allChampions)
             .filter(x => bannedChamps.indexOf(x) === -1);
 
-        return selectable
+        const champions = selectable
             .filter(matches)
             .sort((a, b) => this.$parent.championDetails[a].name.localeCompare(this.$parent.championDetails[b].name));
+
+        // Arena offers Bravery (a random champion for bonus gold) as the first choice when picking.
+        if (this.$parent.isArena && !isCurrentlyBanning && matches(BRAVERY_CHAMPION_ID)) champions.unshift(BRAVERY_CHAMPION_ID);
+        return champions;
     }
 
     /** Starts each step (declare, ban, pick) with an empty search, so old text does not hide champions. */

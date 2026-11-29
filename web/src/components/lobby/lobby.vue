@@ -40,6 +40,9 @@
                 <!-- Custom games: two teams with spectators below, each with a join button. -->
                 <custom-teams v-if="isCustom" :state="state" @roles="showRolePicker(true)"></custom-teams>
 
+                <!-- Arena: small teams (three players each in Arena 3x6), each with seats to move to. -->
+                <arena-teams v-else-if="isArena" :state="state"></arena-teams>
+
                 <transition-group v-else enter-active-class="slideInLeft" leave-active-class="slideOutRight">
                     <lobby-member
                             v-for="member in lobbyMembers"

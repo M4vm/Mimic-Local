@@ -26,6 +26,9 @@ const CUSTOM_MAP_NAMES: { [mapId: number]: string } = {
 
 type MappedQueueList = { [key: string]: GameQueue[] };
 
+// Arena's game mode name in the client.
+const ARENA_GAME_MODE = "CHERRY";
+
 // Available queues the client leaves out of EnabledGameQueues but that we still offer.
 const ENABLED_QUEUE_EXCEPTIONS = [
     480,  // Swiftplay
@@ -138,8 +141,11 @@ export default class CreateLobby extends Vue {
         for (const queue of this.queues) {
             if (queue.category !== "PvP") continue; // only render pvp queues
             if (HIDDEN_MAPS.includes(queue.mapId)) continue;
+            // Arena's current queue (e.g. 1750, Arena 3x6) is often missing from EnabledGameQueues,
+            // which still lists retired Arena queues, so any available Arena queue is offered.
+            const isArena = queue.gameMode === ARENA_GAME_MODE;
             if (queue.queueAvailability !== "Available"
-                || (!this.enabledGameQueues.includes(queue.id) && !ENABLED_QUEUE_EXCEPTIONS.includes(queue.id))) continue;
+                || (!isArena && !this.enabledGameQueues.includes(queue.id) && !ENABLED_QUEUE_EXCEPTIONS.includes(queue.id))) continue;
 
             const ownSection = queue.mapId + "-" + queue.gameMode;
             const key = SECTION_ALIASES[ownSection] || ownSection;

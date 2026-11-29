@@ -9,6 +9,8 @@ import InviteOverlay from "./invite-overlay.vue";
 import CreateLobby from "./create-lobby.vue";
 import SlotEditor from "./slot-editor.vue";
 import CustomTeams from "./custom-teams.vue";
+import ArenaTeams from "./arena-teams.vue";
+import { ARENA_GAME_MODE } from "./arena-teams";
 import { CustomParticipant } from "./custom-teams";
 import { PlayerSlot } from "./slot-editor";
 import { QueueState } from "../queue/queue";
@@ -33,6 +35,10 @@ export interface LobbyMember {
 
     // Swiftplay picks: two roles, each with a champion, skin, runes and summoner spells.
     playerSlots?: PlayerSlot[];
+
+    // Arena: the member's team and seat, both from 1; 0 or null when not on a team.
+    subteamIndex?: number | null;
+    intraSubteamPosition?: number | null;
 }
 
 /**
@@ -80,7 +86,8 @@ export interface LobbyState {
         lobbyInvites: InviteOverlay,
         createLobby: CreateLobby,
         slotEditor: SlotEditor,
-        customTeams: CustomTeams
+        customTeams: CustomTeams,
+        arenaTeams: ArenaTeams
     }
 })
 export default class Lobby extends Vue {
@@ -282,6 +289,11 @@ export default class Lobby extends Vue {
     /** @returns whether this is a custom game lobby */
     get isCustom(): boolean {
         return !!(this.state && this.state.gameConfig.isCustom);
+    }
+
+    /** @returns whether this is an Arena matchmaking lobby, which splits players into small teams */
+    get isArena(): boolean {
+        return !!(this.state && !this.state.gameConfig.isCustom && this.state.gameConfig.gameMode === ARENA_GAME_MODE);
     }
 
     // True while a custom game start request is on its way.
