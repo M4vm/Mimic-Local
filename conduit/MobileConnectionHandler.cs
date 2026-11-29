@@ -154,9 +154,7 @@ namespace Conduit
                     try
                     {
                         var bytes = await league.GetAsset(path);
-                        var mime = path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png"
-                            : path.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) ? "image/webp" : "image/jpeg";
-                        var dataUrl = "data:" + mime + ";base64," + Convert.ToBase64String(bytes);
+                        var dataUrl = AssetImages.ToDataUrl(path, bytes);
                         Send("[" + (long)MobileOpcode.Response + "," + id + ",200," + SimpleJson.SerializeObject(dataUrl) + "]");
                     }
                     catch

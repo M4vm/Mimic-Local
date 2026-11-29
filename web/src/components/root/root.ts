@@ -10,6 +10,7 @@ import Invites from "../invites/invites.vue";
 import Version from "../../util/version";
 import RiftSocket, { MobileOpcode, RiftSocketState } from "./rift-socket";
 import { getSavedSession, saveSession, clearSession } from "@/util/device";
+import { getCachedAsset, saveCachedAsset } from "@/util/asset-cache";
 
 // Represents a result from the LCU api.
 export interface Result {
@@ -82,9 +83,17 @@ export default class Root extends Vue {
         if (!path || !/^\/lol-game-data\/assets\/[a-zA-Z0-9_./-]+\.(png|jpe?g|webp)$/i.test(path) || path.indexOf("..") !== -1) return "";
         if (!this.assetImages[path] && !this.assetImageRequests[path]) {
             this.assetImageRequests[path] = true;
-            this.assetQueue.push(path);
-            // Defer so this getter never starts requests while a component is rendering.
-            setTimeout(() => this.pumpAssetQueue(), 0);
+            // Use the copy saved on this phone if there is one; otherwise load it from the PC.
+            // Both happen after this getter returns, so nothing starts while a component is rendering.
+            getCachedAsset(path).then(saved => {
+                if (saved) {
+                    Vue.set(this.assetImages, path, saved);
+                    delete this.assetImageRequests[path];
+                } else {
+                    this.assetQueue.push(path);
+                    this.pumpAssetQueue();
+                }
+            });
         }
         return this.assetImages[path] || "";
     }
@@ -96,6 +105,7 @@ export default class Root extends Vue {
             this.request(path).then(result => {
                 if (result.status === 200 && typeof result.content === "string" && result.content.indexOf("data:image/") === 0) {
                     Vue.set(this.assetImages, path, result.content);
+                    saveCachedAsset(path, result.content);
                 }
             }).catch(() => undefined).then(() => {
                 delete this.assetImageRequests[path];
